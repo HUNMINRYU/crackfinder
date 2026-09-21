@@ -1,0 +1,26 @@
+name: 개발 작업
+description: 담당자·완료 조건이 분명한 작은 작업
+title: "[작업] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목표와 담당
+      description: 담당자와 검토자를 기입하세요.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건
+      description: 실행 명령·관측 결과 등 검증 가능한 기준
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 의존 작업·공통 규격 변경
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 결과·로그·PR

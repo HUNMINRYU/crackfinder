@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "event_id": "11111111-1111-4111-8111-111111111111",
+  "inspection_id": "replace-with-created-inspection-id",
+  "frame_id": 0,
+  "captured_at": "2026-09-21T12:00:00Z",
+  "source_mode": "mock",
+  "model_version": "mock-v0",
+  "detections": [
+    {
+      "class_id": "test_candidate",
+      "score": 0.5,
+      "bbox": null
+    }
+  ],
+  "observed_position_m": null
+}

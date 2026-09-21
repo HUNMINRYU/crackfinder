@@ -1,0 +1,9 @@
+.venv/
+.python/
+.uv-cache/
+.test-tmp/
+.package-check/
+.smoke/
+__pycache__/
+.pytest_cache/
+.smoke-*/

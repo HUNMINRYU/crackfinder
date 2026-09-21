@@ -1,0 +1,35 @@
+# Local environments and credentials
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.DS_Store
+Thumbs.db
+# Local data, models, records and documents with personal information
+runtime/
+data/
+datasets/
+models/
+recordings/
+private/
+*.db
+*.db-*
+*.sqlite*
+*.pt
+*.pth
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.bag
+*.log
