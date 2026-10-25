@@ -1,3 +1,4 @@
+/** 목업 로봇 이동과 패널 크기 조절을 확인하는 초기 프론트엔드 프로토타입입니다. */
 import { useState, useEffect } from 'react';
 import Dashboard from './components/Dashboard';
 import ThreeViewer from './components/ThreeViewer';

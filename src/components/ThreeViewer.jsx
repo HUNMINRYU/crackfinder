@@ -1,3 +1,4 @@
+/** 관로 형상, 결함 마커, 로봇 이동을 확인하는 초기 3D 장면 프로토타입입니다. */
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';

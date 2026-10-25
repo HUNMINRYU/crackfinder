@@ -1,3 +1,4 @@
+/** 탐지 항목을 선택하고 검토 대화상자를 여는 이벤트 로그 패널입니다. */
 import React, { useState } from 'react';
 import PhotoModal from './PhotoModal';
 
@@ -12,6 +13,8 @@ export type DetectionEvent = {
   detections: { class_id: string; score: number }[];
   observed_position_m: number | null;
   review: { decision: Decision; note: string };
+  review_status?: '미검토' | '확인됨' | '오탐' | '보수 필요' | '보수 완료';
+  size?: { length_mm: number; width_mm: number };
 };
 
 interface Props {
@@ -29,6 +32,7 @@ export default function DetectionLogPanel({
   onSelectEvent,
   onReview,
 }: Props) {
+  // 선택한 카드의 이벤트 정보를 검토 대화상자에 표시합니다.
   const [selectedEventForModal, setSelectedEventForModal] = useState<DetectionEvent | null>(null);
 
   if (connection === 'offline') {
@@ -78,6 +82,7 @@ export default function DetectionLogPanel({
 }
 
 function EventCard({ event, isSelected }: { event: DetectionEvent; isSelected: boolean }) {
+  // 카드에는 프레임 요약을 표시하고 상세 판정은 PhotoModal에서 처리합니다.
   return (
     <div className={`event-item-card ${isSelected ? 'active-selected' : ''}`}>
       <div className="event-item-header">

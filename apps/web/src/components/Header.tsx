@@ -1,3 +1,4 @@
+/** 연결 상태를 표시하는 공통 대시보드 헤더입니다. */
 import React from 'react';
 
 interface HeaderProps {
@@ -12,7 +13,6 @@ export default function Header({ connection }: HeaderProps) {
       </div>
 
       <div className="header-right">
-        {/* 이모티콘이 깔끔하게 제거된 텔레메트리 바 */}
         <div className="telemetry-group">
           <div className="telemetry-item">
             <span>배터리</span> <b>88%</b>

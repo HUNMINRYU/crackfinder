@@ -1,3 +1,4 @@
+/** 카메라 자리 표시와 로봇 이동 거리를 보여주는 초기 대시보드 프로토타입입니다. */
 export default function Dashboard({ displayDistance }) {
   return (
     <div style={{ padding: '30px', display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>

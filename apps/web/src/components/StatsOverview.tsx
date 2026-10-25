@@ -1,3 +1,4 @@
+/** 부모 컴포넌트가 전달한 이벤트 수를 요약해 표시하는 통계 그리드입니다. */
 import React from 'react';
 
 interface StatsProps {

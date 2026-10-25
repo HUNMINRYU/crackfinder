@@ -1,3 +1,4 @@
+/** 선택된 탐지 이벤트의 메모와 판정을 관리하는 검토 대화상자입니다. */
 import React, { useState } from 'react';
 import { DetectionEvent, Decision } from './DetectionLogPanel';
 
@@ -7,85 +8,99 @@ interface PhotoModalProps {
   onReview: (eventId: string, decision: Decision, note: string) => Promise<void>;
 }
 
-export default function PhotoModal({ event, onClose, onReview }: PhotoModalProps) {
+interface PhotoModalContentProps extends Omit<PhotoModalProps, 'event'> {
+  event: DetectionEvent;
+}
+
+export default function PhotoModal({ event, ...props }: PhotoModalProps) {
+  // 다른 이벤트를 열면 해당 이벤트의 메모를 기준으로 입력 상태를 초기화합니다.
   if (!event) return null;
 
+  return <PhotoModalContent key={event.event_id} event={event} {...props} />;
+}
+
+function PhotoModalContent({ event, onClose, onReview }: PhotoModalContentProps) {
   const [note, setNote] = useState(event.review.note || '');
   const [saving, setSaving] = useState(false);
 
+  // 판정 저장이 끝난 뒤 대화상자를 닫고, 성공 여부와 관계없이 저장 상태를 해제합니다.
   const handleReview = async (decision: Decision) => {
     setSaving(true);
-    await onReview(event.event_id, decision, note);
-    setSaving(false);
-    onClose();
+    try {
+      await onReview(event.event_id, decision, note);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(23, 23, 23, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
-    }}>
-      <div className="panel-border" style={{ width: '90%', maxWidth: '680px', background: '#FFFFFF', padding: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid #D8D8D4' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-            FRAME #{event.frame_id} INSPECTION DETAIL
-          </h2>
-          <button onClick={onClose} style={{ border: 'none', background: 'none', fontSize: '18px', cursor: 'pointer', color: '#171717' }}>✕</button>
-        </div>
+    <div className="review-modal-backdrop">
+      <section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+        <header className="review-modal-header">
+          <h2 id="review-modal-title">프레임 #{event.frame_id} 상세 검토</h2>
+          <button className="review-modal-close" type="button" onClick={onClose} aria-label="닫기">✕</button>
+        </header>
 
-        {/* 원본 사진 오버레이 및 카메라 피드 뷰포트 */}
-        <div style={{
-          width: '100%', height: '300px', backgroundColor: '#0D0D0D', border: '1px solid #171717',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#777777', fontSize: '13px', position: 'relative'
-        }}>
-          <span>[ CAMERA FEED / JPEG FRAME SNAPSHOT ]</span>
+        <div className="review-frame-preview">
+          <span>[ 카메라 캡처 원본 이미지 ]</span>
           {event.detections.length === 0 && (
-            <div style={{ position: 'absolute', bottom: 12, left: 12, background: '#171717', border: '1px solid #D8D8D4', padding: '4px 8px', color: '#FFFFFF', fontSize: '11px', textTransform: 'uppercase' }}>
-              STATUS: NO ANOMALY DETECTED
-            </div>
+            <div className="review-empty-status">탐지된 이상 항목 없음</div>
           )}
         </div>
 
-        {/* AI 탐지 정보 */}
-        <div style={{ margin: '20px 0' }}>
-          <h4 style={{ fontSize: '11px', fontWeight: 700, color: '#777777', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-            AI DETECTION RESULTS
-          </h4>
+        <section className="review-section" aria-labelledby="detection-results-title">
+          <h3 id="detection-results-title">AI 탐지 결과</h3>
           {event.detections.length > 0 ? (
-            event.detections.map((d, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', border: '1px solid #D8D8D4', background: '#F5F5F3', marginBottom: '6px', fontSize: '13px' }}>
-                <span>CLASS: <strong style={{ color: '#171717' }}>{d.class_id}</strong></span>
-                <span>CONFIDENCE: <strong style={{ color: d.score >= 0.8 ? '#D9383A' : '#171717' }}>{(d.score * 100).toFixed(1)}%</strong></span>
-              </div>
-            ))
+            <div className="review-detection-list">
+              {event.detections.map((detection, index) => (
+                <div className="review-detection-row" key={`${detection.class_id}-${index}`}>
+                  <span><span className="review-field-label">탐지 유형</span><strong>{localizeDetectionName(detection.class_id)}</strong></span>
+                  <span><span className="review-field-label">신뢰도</span><strong className={detection.score >= 0.8 ? 'review-confidence-high' : ''}>{(detection.score * 100).toFixed(1)}%</strong></span>
+                </div>
+              ))}
+            </div>
           ) : (
-            <p style={{ fontSize: '13px', color: '#777777', fontStyle: 'italic' }}>No defects detected in this frame.</p>
+            <p className="review-no-detections">이 프레임에서 탐지된 결함이 없습니다.</p>
           )}
-        </div>
+        </section>
 
-        {/* 메모 및 판정 처리 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <label style={{ fontSize: '11px', fontWeight: 700, color: '#777777', textTransform: 'uppercase' }}>OPERATOR NOTES</label>
+        <div className="review-memo-field">
+          <label htmlFor="review-note">작업자 메모</label>
           <input
+            id="review-note"
             type="text"
-            placeholder="Enter review memo or notes..."
+            placeholder="검토 내용이나 특이사항을 입력하세요"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(event) => setNote(event.target.value)}
             disabled={saving}
           />
-          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-            <button className="btn-primary" onClick={() => handleReview('confirmed')} disabled={saving} style={{ flex: 1 }}>
-              CONFIRM DEFECT
-            </button>
-            <button className="btn-secondary" onClick={() => handleReview('rejected')} disabled={saving} style={{ flex: 1, color: '#D9383A', borderColor: '#D9383A' }}>
-              REJECT (FALSE POSITIVE)
-            </button>
-            <button className="btn-secondary" onClick={() => handleReview('pending')} disabled={saving} style={{ flex: 1 }}>
-              SET PENDING
-            </button>
-          </div>
         </div>
-      </div>
+
+        <div className="review-action-row">
+          <button className="review-action-button review-confirm-button" type="button" onClick={() => void handleReview('confirmed')} disabled={saving}>
+            {saving ? '저장 중...' : '결함 확인 (승인)'}
+          </button>
+          <button className="review-action-button review-reject-button" type="button" onClick={() => void handleReview('rejected')} disabled={saving}>
+            오탐지 (기각)
+          </button>
+          <button className="review-action-button review-pending-button" type="button" onClick={() => void handleReview('pending')} disabled={saving}>
+            검토 보류
+          </button>
+        </div>
+      </section>
     </div>
   );
+}
+
+function localizeDetectionName(classId: string) {
+  const translations: Record<string, string> = {
+    Crack: '균열',
+    Leakage: '누수',
+    '균열(Crack)': '균열',
+    '누수(Leakage)': '누수',
+    'Surface Damage': '표면 손상',
+  };
+
+  return translations[classId] ?? classId;
 }
