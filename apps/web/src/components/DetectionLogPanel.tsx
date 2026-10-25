@@ -12,6 +12,8 @@ export type DetectionEvent = {
   model_version: string;
   detections: { class_id: string; score: number }[];
   observed_position_m: number | null;
+  // 관 내부 둘레 위치를 1~12시 방향으로 표현합니다.
+  clock: number;
   review: { decision: Decision; note: string };
   review_status?: '미검토' | '확인됨' | '오탐' | '보수 필요' | '보수 완료';
   size?: { length_mm: number; width_mm: number };

@@ -9,6 +9,8 @@ export type Inspection = {
   date: string;
   start_position_m: number;
   end_position_m: number;
+  /** 현재 관로 안에서 로봇이 위치한 거리이며, 결함 좌표와 별도로 관리합니다. */
+  robot_position_m?: number;
   assignee: string;
   robot_id: string;
   stream_status: 'live' | 'connecting' | 'offline';
@@ -26,9 +28,10 @@ export const INITIAL_INSPECTIONS: Inspection[] = [
     name: 'A구역 하수관로 정기검사 01',
     source_mode: 'live',
     location: 'A구역 하수관로',
-    date: '2025.10.12 14:32',
+    date: '2026.10.25 14:32',
     start_position_m: 0,
     end_position_m: 12.5,
+    robot_position_m: 6.25,
     assignee: '현장 점검팀',
     robot_id: 'CF-RB-01',
     stream_status: 'connecting',
@@ -39,7 +42,7 @@ export const INITIAL_INSPECTIONS: Inspection[] = [
     name: 'B구역 하수관로 정기검사 02',
     source_mode: 'mock',
     location: 'B구역 하수관로',
-    date: '2025.10.11 15:20',
+    date: '2026.10.24 15:20',
     start_position_m: 0,
     end_position_m: 9.8,
     assignee: '김민서',
@@ -52,7 +55,7 @@ export const INITIAL_INSPECTIONS: Inspection[] = [
     name: 'C구역 하수관로 긴급검사 01',
     source_mode: 'mock',
     location: 'C구역 하수관로',
-    date: '2025.10.10 10:05',
+    date: '2026.10.23 10:05',
     start_position_m: 0,
     end_position_m: 15,
     assignee: '박지훈',
@@ -62,7 +65,7 @@ export const INITIAL_INSPECTIONS: Inspection[] = [
   },
 ];
 
-// 목록과 상세 화면이 같은 검사를 가리키도록 이벤트에 동일한 검사 ID를 사용합니다.
+// 검사 ID와 둘레 방향(clock, 12시 기준)을 목록·3D·2D 화면이 공통으로 사용합니다.
 export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
   'insp-001': [
     {
@@ -73,6 +76,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '균열(Crack)', score: 0.95 }],
       observed_position_m: 3.20,
+      clock: 2,
       review: { decision: 'pending', note: '' },
     },
     {
@@ -83,6 +87,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '누수(Leakage)', score: 0.65 }],
       observed_position_m: 7.45,
+      clock: 6,
       review: { decision: 'pending', note: '' },
     },
     {
@@ -93,6 +98,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '표면 손상', score: 0.30 }],
       observed_position_m: 10.12,
+      clock: 9,
       review: { decision: 'pending', note: '' },
     },
   ],
@@ -105,6 +111,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '누수(Leakage)', score: 0.72 }],
       observed_position_m: 2.85,
+      clock: 4,
       review: { decision: 'pending', note: '' },
     },
     {
@@ -115,6 +122,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '표면 손상', score: 0.34 }],
       observed_position_m: 8.1,
+      clock: 10,
       review: { decision: 'pending', note: '' },
     },
   ],
@@ -127,6 +135,7 @@ export const INITIAL_EVENTS: Record<string, DetectionEvent[]> = {
       model_version: 'v1',
       detections: [{ class_id: '균열(Crack)', score: 0.91 }],
       observed_position_m: 11.4,
+      clock: 3,
       review: { decision: 'pending', note: '' },
     },
   ],

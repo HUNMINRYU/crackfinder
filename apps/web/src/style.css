@@ -2441,3 +2441,113 @@ button.btn-black:hover {
 .viewer-2d-caption { position: absolute; z-index: 4; top: 52px; left: 50%; transform: translateX(-50%); padding: 5px 10px; border: 1px solid rgba(208,220,225,.42); border-radius: 6px; color: #e5edf0; background: rgba(15,21,24,.72); font-size: 10px; font-weight: 650; pointer-events: none; }
 
 .viewer-loading-state { display: grid; width: 100%; height: 100%; min-height: 260px; place-items: center; color: #e2e8ec; background: #171b1e; font-size: 13px; font-weight: 600; }
+
+/* 요청된 대시보드 상태·필터와 상세 카드의 배치만 기존 디자인 위에서 조정합니다. */
+.inspection-table-row > .inspection-stage-tag,
+.inspection-table-row > .connection-status { display: inline-flex; width: auto; justify-self: center; justify-content: center; }
+.inspection-connection-unused { text-align: center; color: var(--text-secondary); }
+.home-summary-card { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+.home-summary-card:hover { border-color: #c7d2dc; background: #fbfcfd; box-shadow: 0 3px 12px rgba(31,45,54,.06); }
+.summary-icon { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; background: #edf3fb; }
+.summary-icon.orange { background: var(--accent-orange-bg); }
+.summary-icon.red { background: var(--accent-red-bg); }
+.summary-icon .dashboard-icon { width: 20px; height: 20px; flex: 0 0 20px; }
+.inspection-sort-tools select {
+  height: 36px; padding: 0 29px 0 10px; border: 1px solid #d9dfe4; border-radius: 8px;
+  appearance: none; font-family: inherit; color: #34404a; background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2359636e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
+}
+.inspection-sort-tools select:focus-visible { outline: 2px solid #6091d7; outline-offset: 2px; }
+.inspection-type-tag { font-size: 11px; font-weight: 650; color: #435d79; background: #eaf0f6; }
+.inspection-type-tag.urgent { color: #b42318; background: var(--accent-red-bg); }
+.inspection-table-head, .inspection-table-row { grid-template-columns: minmax(220px,1.8fr) minmax(126px,1fr) minmax(105px,.85fr) minmax(90px,.75fr) minmax(82px,.7fr) minmax(146px,1.1fr) minmax(86px,.7fr) minmax(90px,.75fr) 12px; min-width: 1160px; }
+.inspection-defect-count { align-items: center; gap: 5px; }
+.mini-severity-counts { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px; }
+.mini-severity-counts i { padding: 2px 4px; border-radius: 4px; font-size: 9px; line-height: 1.4; font-style: normal; white-space: nowrap; }
+.mini-severity-counts i.high { color: #a42a23; background: #fff0ed; }
+.mini-severity-counts i.medium { color: #9a4b00; background: #fff5e8; }
+.mini-severity-counts i.low { color: #087443; background: #e8f7ef; }
+
+/* 검사 메타 정보의 선 아이콘과 라벨·값 크기를 한 기준으로 유지합니다. */
+.meta-info-row .dashboard-icon { width: 22px; height: 22px; flex-basis: 22px; }
+.meta-info-row .meta-text-col .title { font-size: 12px; }
+.meta-info-row .meta-text-col .value { font-size: 13px; }
+
+/* 결함·검사 상태·로봇 연결의 머리글과 셀을 같은 폭, 같은 중심선으로 정렬합니다. */
+.inspection-table-head,
+.inspection-table-row {
+  grid-template-columns: minmax(220px,1.8fr) minmax(126px,1fr) minmax(105px,.85fr) minmax(90px,.75fr) minmax(82px,.7fr) repeat(3, minmax(126px,.95fr)) 12px;
+}
+.inspection-table-head > :nth-child(6),
+.inspection-table-head > :nth-child(7),
+.inspection-table-head > :nth-child(8) { text-align: center; }
+.inspection-table-row > :nth-child(6),
+.inspection-table-row > :nth-child(7),
+.inspection-table-row > :nth-child(8) { justify-self: center; }
+.right-sidebar .stats-2x2-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.right-sidebar .inspection-summary-grid { gap: 8px; align-items: stretch; }
+.right-sidebar .inspection-summary-grid .summary-primary-stat { display: flex; min-height: 70px; flex-direction: column; justify-content: center; gap: 7px; padding: 10px 9px; }
+.right-sidebar .inspection-summary-grid .summary-primary-stat .title { margin: 0; font-size: 11px; line-height: 1.25; }
+.right-sidebar .inspection-summary-grid .summary-primary-stat .val { font-size: 18px; line-height: 1.1; letter-spacing: -.02em; }
+.right-sidebar .stat-cell-box { padding: 12px 10px; min-width: 0; }
+.right-sidebar .stat-cell-box .val { font-size: 19px; white-space: nowrap; }
+.right-sidebar .severity-stat-cell { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+.right-sidebar .severity-stat-cell .severity-stack, .right-sidebar .severity-stat-cell .severity-counts { grid-column: 1 / -1; }
+.right-sidebar .severity-counts { flex-wrap: nowrap; justify-content: space-between; white-space: nowrap; }
+.defect-meta-col { min-width: 0; flex: 1; }
+.defect-meta-col p, .defect-meta-col > small { display: block; color: #59636e; font-size: 11px; font-weight: 400; line-height: 1.5; }
+.defect-status-col { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 6px; align-self: flex-start; }
+.defect-review-status { padding: 2px 5px; border: 1px solid var(--border-line); border-radius: 4px; color: var(--text-secondary); background: #f8f9fa; font-size: 9px; line-height: 1.4; white-space: nowrap; }
+.defect-meta-col .defect-detail-button { margin-top: 5px; }
+.defects-panel-card { display: flex; flex-direction: column; max-height: 220px; }
+.defects-panel-card .side-panel-header { flex: 0 0 auto; }
+.defects-panel-card .defect-cards-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.defects-panel-card .defect-row-item { flex-shrink: 0; }
+.camera-view-wrap .camera-expand-button { color: #f1f5f7; background: rgba(18,22,25,.7); border-color: rgba(224,234,238,.36); backdrop-filter: blur(6px); }
+.camera-view-wrap .camera-expand-button:hover { color: #fff; background: rgba(18,22,25,.9); border-color: rgba(224,234,238,.6); }
+.report-export-button:disabled { cursor: progress; opacity: .65; }
+
+/* 전개도와 거리 바가 같은 가로 기준을 쓰며 기존 툴바·범례의 외형은 재사용합니다. */
+.three-defect-tooltip strong { font-size: 13px; font-weight: 750; }
+.three-defect-tooltip span { font-size: 12px; font-weight: 400; }
+.three-defect-tooltip.is-selected { position: relative; border-width: 2px; padding: 10px 12px; pointer-events: auto; }
+.three-defect-tooltip.is-selected strong { font-size: 14px; }
+/* 3D 라벨은 작은 설명 상자로 표시하고 닫기 버튼은 테두리 없이 가볍게 둡니다. */
+.three-defect-callout.is-selected { min-width: 0; gap: 2px; padding: 6px 24px 6px 9px; border-width: 1px; border-radius: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
+.three-defect-callout.is-selected strong { font-size: 12px; }
+.three-defect-callout span { font-size: 11px; }
+.three-defect-tooltip-close { position: absolute; top: 3px; right: 3px; display: grid; width: 18px; height: 18px; place-items: center; padding: 0; border: 0; color: #b9c4cb; background: transparent; font-family: inherit; font-size: 15px; font-weight: 500; line-height: 1; cursor: pointer; }
+.three-defect-tooltip-close:hover { color: #fff; }
+.three-defect-tooltip.is-muted, .viewer-flat-marker.is-muted { opacity: .58; }
+.three-viewer.is-2d .viewer-overlay-bottom { left: 28px; right: 28px; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.three-viewer.is-2d .viewer-legend { justify-self: start; }
+.viewer-2d-caption { top: 72px; left: 16px; right: 16px; transform: none; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0; border: 0; background: transparent; color: #c6cfd4; font-size: 11px; }
+.viewer-2d-caption strong { color: #e5edf0; font-size: 12px; }
+.viewer-flat-strip { position: absolute; top: calc(50% - 26px); height: 250px; transform: translateY(-50%); }
+.viewer-flat-plot { position: relative; height: 100%; border: 1px solid rgba(184,198,206,.32); border-radius: 6px; background: #192126; touch-action: none; cursor: grab; }
+.viewer-flat-plot:active { cursor: grabbing; }
+.viewer-flat-grid-line { position: absolute; left: 0; right: 0; height: 1px; background: rgba(184,198,206,.16); pointer-events: none; }
+.viewer-flat-grid-column { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(184,198,206,.11); pointer-events: none; }
+.viewer-clock-axis { position: absolute; top: 0; bottom: 0; right: calc(100% + 10px); color: #c6cfd4; font-size: 10px; white-space: nowrap; }
+.viewer-clock-axis span { position: absolute; right: 0; transform: translateY(-50%); }
+.viewer-flat-distance-axis { position: absolute; top: calc(100% + 10px); left: 1px; right: 1px; color: #c6cfd4; font-size: 10px; }
+.viewer-flat-distance-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.viewer-flat-marker { z-index: 2; }
+.viewer-flat-tag { position: absolute; z-index: 3; min-width: 0; width: 158px; text-align: left; cursor: pointer; pointer-events: auto; font-family: inherit; appearance: none; }
+.viewer-flat-tag.is-selected { z-index: 4; width: 170px; }
+.distance-window-overview { position: relative; height: 3px; margin: -4px 5px 8px; border-radius: 3px; background: rgba(204,218,224,.16); }
+.distance-window-overview i { position: absolute; top: 0; height: 100%; border-radius: inherit; background: #a5c5dc; box-shadow: 0 0 5px rgba(165,197,220,.35); }
+@media (max-width: 700px) {
+  .viewer-2d-caption { top: 65px; flex-direction: row; align-items: center; gap: 8px; font-size: 9px; }
+  .viewer-2d-caption strong { font-size: 11px; }
+  .right-sidebar .stat-cell-box .val { font-size: 17px; }
+}
+/* 모드 전환 시 3D 캔버스와 라벨 포털을 유지해 선택 상태와 라벨 수명 주기를 안정적으로 관리합니다. */
+.viewer-scene, .viewer-scene-labels { position: absolute; inset: 0; }
+.viewer-scene.is-hidden { visibility: hidden; pointer-events: none; }
+.viewer-scene-labels { z-index: 1; pointer-events: none; }
+/* 로봇 위치는 결함 색 점과 구분되도록 청록색 외곽 실루엣으로 표시합니다. */
+.viewer-robot-marker { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(121,199,232,.72); border-radius: 8px; color: #eaf7fc; background: rgba(18,29,35,.94); box-shadow: 0 4px 14px rgba(0,0,0,.34); white-space: nowrap; font-family: inherit; font-size: 11px; font-weight: 650; line-height: 1.2; pointer-events: none; }
+.viewer-robot-marker svg { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: #79c7e8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 700px) { .viewer-robot-marker { gap: 5px; padding: 5px 7px; font-size: 10px; } .viewer-robot-marker svg { width: 20px; height: 20px; } }

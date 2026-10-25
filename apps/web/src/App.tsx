@@ -2,6 +2,8 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { INITIAL_INSPECTIONS, INITIAL_EVENTS, Inspection } from './mockData';
 import { DetectionEvent, Decision } from './components/DetectionLogPanel';
+import type { ViewerDefect } from './components/ThreeViewer';
+import { exportInspectionPdf } from './utils/exportInspectionPdf';
 
 // 파이프라인 화면을 열 때만 Three.js를 불러와 초기 대시보드 로딩 부담을 줄입니다.
 const ThreeViewer = lazy(() => import('./components/ThreeViewer'));
@@ -11,25 +13,46 @@ type ExpandedView = 'pipeline' | 'camera' | null;
 type StreamStatus = 'live' | 'connecting' | 'offline';
 type DefectLevel = 'high' | 'medium' | 'low';
 
-type ViewerDefect = {
-  id: string;
-  label: string;
-  position: number;
-  level: DefectLevel;
-  color: string;
-};
+// 새 검사만 현재 브라우저 탭 세션에 보관해 상세 주소 새로고침도 같은 목업을 복원합니다.
+function getInitialInspections(): Inspection[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('crackfinder-created-inspections') || '[]') as Inspection[];
+    const created = Array.isArray(saved) ? saved.filter((inspection) => inspection && typeof inspection.id === 'string' && typeof inspection.name === 'string') : [];
+    return [...created, ...INITIAL_INSPECTIONS];
+  } catch {
+    return INITIAL_INSPECTIONS;
+  }
+}
 
-function CameraViewport({ date, status, expanded = false, onReconnect }: { date: string; status: StreamStatus; expanded?: boolean; onReconnect?: () => void }) {
+// 공유하거나 새로고침해도 초기 목업 검사 상세 주소를 복원할 수 있게 URL을 사용합니다.
+function getInspectionRoute(availableInspections: Inspection[] = INITIAL_INSPECTIONS) {
+  const inspectionId = new URLSearchParams(window.location.search).get('inspection');
+  const isKnownInspection = availableInspections.some((inspection) => inspection.id === inspectionId);
+  return isKnownInspection && inspectionId
+    ? { inspectionId, isInspectionListOpen: false }
+    : { inspectionId: INITIAL_INSPECTIONS[0].id, isInspectionListOpen: true };
+}
+
+function updateInspectionUrl(inspectionId: string | null) {
+  const url = new URL(window.location.href);
+  if (inspectionId) url.searchParams.set('inspection', inspectionId);
+  else url.searchParams.delete('inspection');
+  window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+
+
+function CameraViewport({ date, status, recorded = false, expanded = false, onReconnect }: { date: string; status: StreamStatus; recorded?: boolean; expanded?: boolean; onReconnect?: () => void }) {
   return (
     <div className={`camera-screen camera-screen-${status}${expanded ? ' camera-screen-expanded' : ''}`}>
       <div className="camera-label">
         카메라 01<br/><strong>관로 내부</strong>
       </div>
-      <div className="camera-timestamp">{status === 'offline' ? `마지막 프레임 ${date}:17` : `${date}:17`}</div>
+      {(recorded || status !== 'connecting') && <div className="camera-timestamp">{recorded || status === 'offline' ? `마지막 프레임 ${date}:17` : `${date}:17`}</div>}
       <div className="camera-stream-placeholder">
         <DashboardIcon name="camera" />
-        {status === 'connecting' ? <><i className="camera-spinner" /><span>연결 중…</span></> : <span>{status === 'offline' ? '카메라 연결을 확인해 주세요' : '영상 데이터를 기다리는 중'}</span>}
-        {status === 'offline' && onReconnect && <button className="camera-reconnect-button" type="button" onClick={onReconnect}>다시 연결</button>}
+        {recorded ? <span>녹화 영상 대기 중</span> : status === 'connecting' ? <><i className="camera-spinner" /><span>연결 중…</span></> : <span>{status === 'offline' ? '카메라 연결을 확인해 주세요' : '영상 데이터를 기다리는 중'}</span>}
+        {!recorded && status === 'offline' && onReconnect && <button className="camera-reconnect-button" type="button" onClick={onReconnect}>다시 연결</button>}
       </div>
     </div>
   );
@@ -71,20 +94,25 @@ function DashboardIcon({ name }: { name: DashboardIconName }) {
 
 export default function App() {
   // 백엔드 연동 전까지 화면 상태는 프론트엔드 안에서 관리합니다.
-  const [inspections, setInspections] = useState<Inspection[]>(INITIAL_INSPECTIONS);
-  const [selectedInspectionId, setSelectedInspectionId] = useState<string>('insp-001');
+  const [inspections, setInspections] = useState<Inspection[]>(getInitialInspections);
+  const [initialRoute] = useState(() => getInspectionRoute(inspections));
+  const [selectedInspectionId, setSelectedInspectionId] = useState<string>(initialRoute.inspectionId);
   const [eventsMap, setEventsMap] = useState(INITIAL_EVENTS);
   const [activeEvent, setActiveEvent] = useState<DetectionEvent | null>(null);
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
-  const [isInspectionListOpen, setIsInspectionListOpen] = useState(true);
+  // 기본 주소는 대시보드이며 검사 상세 주소로 직접 들어오면 해당 검사를 복원합니다.
+  const [isInspectionListOpen, setIsInspectionListOpen] = useState(initialRoute.isInspectionListOpen);
   const [isInspectionFormOpen, setIsInspectionFormOpen] = useState(false);
   const [inspectionFormError, setInspectionFormError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'in_progress' | 'complete' | 'offline'>('all');
-  const [dashboardFilter, setDashboardFilter] = useState<'all' | 'active' | 'offline' | 'defects'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'in_progress' | 'complete'>('all');
+  const [dashboardFilter, setDashboardFilter] = useState<'all' | 'offline' | 'defects'>('all');
   const [sortBy, setSortBy] = useState<'date' | 'defects'>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [robotConnectionFilter, setRobotConnectionFilter] = useState<'all' | StreamStatus>('all');
+  const [isExportingReport, setIsExportingReport] = useState(false);
+  const [reportExportError, setReportExportError] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('all');
   const [showAdditionalFields, setShowAdditionalFields] = useState(false);
@@ -99,6 +127,27 @@ export default function App() {
   const [expandedView, setExpandedView] = useState<ExpandedView>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const expandedViewRef = useRef<HTMLDivElement>(null);
+
+  // 새로 등록한 목업 검사만 탭 세션에 보관해 새로고침 시 상세 맥락을 잃지 않게 합니다.
+  useEffect(() => {
+    const created = inspections.filter((inspection) => !INITIAL_INSPECTIONS.some((initial) => initial.id === inspection.id));
+    try {
+      sessionStorage.setItem('crackfinder-created-inspections', JSON.stringify(created));
+    } catch {
+      // 세션 저장이 제한된 브라우저에서도 현재 화면 흐름은 계속 동작하게 둡니다.
+    }
+  }, [inspections]);
+
+  // 브라우저 뒤로·앞으로 이동도 주소의 검사 선택과 화면 상태에 맞춥니다.
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = getInspectionRoute(inspections);
+      setSelectedInspectionId(route.inspectionId);
+      setIsInspectionListOpen(route.isInspectionListOpen);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [inspections]);
 
   // 상세 패널이 같은 검사 정보를 기준으로 상태와 수치를 표시하도록 선택 항목에서 값을 계산합니다.
   const currentInspection = inspections.find(i => i.id === selectedInspectionId) || inspections[0];
@@ -125,33 +174,44 @@ export default function App() {
     const detection = event.detections[0];
     if (!detection || event.observed_position_m == null) return [];
     const severity = getSeverity(detection.score);
-    return [{ id: event.event_id, label: localizeDefectName(detection.class_id), position: event.observed_position_m, level: severity.level, color: severity.color }];
+    return [{ id: event.event_id, label: localizeDefectName(detection.class_id), position: event.observed_position_m, clock: event.clock, level: severity.level, color: severity.color }];
   });
   const inspectionLengthM = Math.max(0, currentInspection.end_position_m - currentInspection.start_position_m);
   const selectedDefect = currentEvents.find((event) => event.event_id === selectedDefectId) ?? null;
-  const severityCounts = currentEvents.reduce((counts, event) => {
-    const score = event.detections[0]?.score ?? 0;
-    const severity = getSeverity(score).level;
-    counts[severity] += 1;
-    return counts;
-  }, { high: 0, medium: 0, low: 0 });
+  const severityCounts = countSeverities(currentEvents);
   const defectDensity = (inspectionLengthM > 0 ? currentEvents.length / inspectionLengthM : 0).toFixed(2);
   const streamStatusLabel: Record<StreamStatus, string> = { live: '연결됨', connecting: '연결 중', offline: '오프라인' };
   const totalDefects = Object.values(eventsMap).reduce((total, events) => total + events.length, 0);
+  const totalSeverityCounts = countSeverities(Object.values(eventsMap).flat());
   // 검색어와 필터를 먼저 적용한 뒤 화면에 표시할 검사 목록을 정렬합니다.
   const filteredInspections = inspections.filter((inspection) => {
     const query = searchTerm.trim().toLocaleLowerCase();
     const matchesQuery = !query || [inspection.name, inspection.location, inspection.assignee, inspection.robot_id].some((value) => value.toLocaleLowerCase().includes(query));
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'offline' ? inspection.stream_status === 'offline' : inspection.inspection_status === statusFilter);
-    const matchesDashboard = dashboardFilter === 'all' || (dashboardFilter === 'active' ? inspection.inspection_status === 'in_progress' : dashboardFilter === 'offline' ? inspection.stream_status !== 'live' : (eventsMap[inspection.id]?.length ?? 0) > 0);
+    const matchesStatus = statusFilter === 'all' || inspection.inspection_status === statusFilter;
+    const matchesRobot = robotConnectionFilter === 'all' || (inspection.inspection_status !== 'complete' && inspection.stream_status === robotConnectionFilter);
+    const matchesDashboard = dashboardFilter === 'all' || (dashboardFilter === 'offline' ? inspection.inspection_status !== 'complete' && inspection.stream_status !== 'live' : (eventsMap[inspection.id]?.length ?? 0) > 0);
     const matchesType = typeFilter === 'all' || inspection.inspection_type === typeFilter;
     const matchesZone = zoneFilter === 'all' || inspection.location === zoneFilter;
     const matchesPeriod = periodFilter === 'all' || (periodFilter === 'today' ? inspection.date.slice(0, 10) === new Date().toISOString().slice(0, 10).replaceAll('-', '.') : periodFilter === 'week' ? Date.now() - Date.parse(inspection.date.replaceAll('.', '-')) <= 7 * 86400000 : true);
-    return matchesQuery && matchesStatus && matchesDashboard && matchesType && matchesZone && matchesPeriod;
+    return matchesQuery && matchesStatus && matchesRobot && matchesDashboard && matchesType && matchesZone && matchesPeriod;
   }).sort((a, b) => {
     const value = sortBy === 'date' ? a.date.localeCompare(b.date) : (eventsMap[a.id]?.length ?? 0) - (eventsMap[b.id]?.length ?? 0);
     return sortDirection === 'asc' ? value : -value;
   });
+
+  const connectionChecks = inspections.filter((inspection) => inspection.inspection_status !== 'complete' && inspection.stream_status !== 'live');
+  // 요약 카드를 누르면 이전 필터와 충돌하지 않도록 같은 집계 기준으로 목록을 다시 엽니다.
+  const applyDashboardFilter = (filter: typeof dashboardFilter) => {
+    setDashboardFilter(filter); setStatusFilter('all'); setRobotConnectionFilter('all');
+    setTypeFilter('all'); setZoneFilter('all'); setPeriodFilter('all'); setSearchTerm('');
+  };
+  const handleExportReport = async () => {
+    if (isExportingReport) return;
+    setIsExportingReport(true); setReportExportError('');
+    try { await exportInspectionPdf(currentInspection, currentEvents); }
+    catch (error) { setReportExportError('PDF 저장에 실패했습니다. 다시 시도해 주세요.'); console.error(error); }
+    finally { setIsExportingReport(false); }
+  };
 
   // 목업 화면에서도 뷰어의 데이터 로딩 상태를 확인할 수 있도록 잠시 대기합니다.
   useEffect(() => {
@@ -286,6 +346,7 @@ export default function App() {
     setSelectedDefectId(null);
     setIsInspectionFormOpen(false);
     setIsInspectionListOpen(saveOnly);
+    updateInspectionUrl(saveOnly ? null : newId);
     setInspectionFormError('');
     setFormErrors({});
     setInspectionForm(createEmptyInspectionForm());
@@ -301,9 +362,9 @@ export default function App() {
           </>
         ) : (
           <>
-            <button className="back-to-list-button" type="button" onClick={() => setIsInspectionListOpen(true)}>← 검사 목록</button>
+            <button className="back-to-list-button" type="button" onClick={() => { updateInspectionUrl(null); setIsInspectionListOpen(true); }}>← 검사 목록</button>
             <div className="inspection-breadcrumb"><span>CrackFinder.</span><span>/</span><span>검사 목록</span><span>/</span><strong>{currentInspection.name}</strong></div>
-            <div className="header-actions"><span className="mock-data-indicator"><i /> 목업 데이터</span><button className="report-export-button" type="button" title="인쇄 또는 PDF로 저장" aria-label="검사 리포트 PDF 내보내기" onClick={() => window.print()}>리포트 내보내기(PDF)</button></div>
+            <div className="header-actions"><span className="mock-data-indicator"><i /> 목업 데이터</span><button className="report-export-button" type="button" title={reportExportError || "PDF 파일로 저장"} aria-label="검사 리포트 PDF 내보내기" disabled={isExportingReport} onClick={() => void handleExportReport()}>{isExportingReport ? "PDF 저장 중…" : reportExportError ? "PDF 저장 다시 시도" : "리포트 내보내기(PDF)"}</button></div>
           </>
         )}
       </header>
@@ -320,9 +381,9 @@ export default function App() {
           </div>
 
           <div className="home-summary-grid">
-            <button className="home-summary-card" type="button" onClick={() => { setDashboardFilter('active'); setStatusFilter('all'); }}><span>등록 검사</span><strong>{inspections.length}<small>건</small></strong><small className="summary-subtext">진행 중 {inspections.filter((item) => item.inspection_status === 'in_progress').length} · 완료 {inspections.filter((item) => item.inspection_status === 'complete').length}</small><i className="summary-icon">▤</i></button>
-            <button className="home-summary-card" type="button" onClick={() => { setDashboardFilter('offline'); setStatusFilter('all'); }}><span>연결 확인 필요</span><strong>{inspections.filter((inspection) => inspection.stream_status !== 'live').length}<small>건</small></strong><small className="summary-subtext">연결 중 {inspections.filter((item) => item.stream_status === 'connecting').length} · 오프라인 {inspections.filter((item) => item.stream_status === 'offline').length}</small><i className="summary-icon orange">⌁</i></button>
-            <button className="home-summary-card" type="button" onClick={() => { setDashboardFilter('defects'); setStatusFilter('all'); }}><span>탐지 결함</span><strong>{totalDefects}<small>건</small></strong><small className="summary-subtext">높음 {Object.values(eventsMap).flat().filter((e) => (e.detections[0]?.score ?? 0) >= .8).length} · 보통 {Object.values(eventsMap).flat().filter((e) => (e.detections[0]?.score ?? 0) >= .5 && (e.detections[0]?.score ?? 0) < .8).length} · 낮음 {Object.values(eventsMap).flat().filter((e) => (e.detections[0]?.score ?? 0) < .5).length}</small><i className="summary-icon red">⚠</i></button>
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('all')}><span>등록 검사</span><strong>{inspections.length}<small>건</small></strong><small className="summary-subtext">진행 중 {inspections.filter((item) => item.inspection_status === 'in_progress').length} · 완료 {inspections.filter((item) => item.inspection_status === 'complete').length}</small><i className="summary-icon"><DashboardIcon name="chart" /></i></button>
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('offline')}><span>연결 확인 필요</span><strong>{connectionChecks.length}<small>건</small></strong><small className="summary-subtext">연결 중 {connectionChecks.filter((item) => item.stream_status === 'connecting').length} · 오프라인 {connectionChecks.filter((item) => item.stream_status === 'offline').length}</small><i className="summary-icon orange"><DashboardIcon name="camera" /></i></button>
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('defects')}><span>탐지 결함</span><strong>{totalDefects}<small>건</small></strong><small className="summary-subtext">높음 {totalSeverityCounts.high} · 보통 {totalSeverityCounts.medium} · 낮음 {totalSeverityCounts.low}</small><i className="summary-icon red"><DashboardIcon name="warning" /></i></button>
           </div>
 
           <section className="main-inspection-panel">
@@ -335,9 +396,9 @@ export default function App() {
             </div>
             <div className="inspection-list-tools">
               <div className="filter-chips" role="group" aria-label="검사 상태 필터">
-                {([['all', '전체'], ['in_progress', '진행 중'], ['complete', '완료'], ['offline', '오프라인']] as const).map(([value, label]) => <button key={value} type="button" className={statusFilter === value ? 'active' : ''} onClick={() => { setStatusFilter(value); setDashboardFilter('all'); }}>{label}</button>)}
+                {([['all', '전체'], ['in_progress', '진행 중'], ['complete', '완료']] as const).map(([value, label]) => <button key={value} type="button" className={statusFilter === value ? 'active' : ''} onClick={() => { setStatusFilter(value); setDashboardFilter('all'); }}>{label}</button>)}
               </div>
-              <div className="inspection-sort-tools"><label>유형 <select value={typeFilter} aria-label="검사 유형 필터" onChange={(event) => setTypeFilter(event.target.value)}><option value="all">전체</option><option value="정기">정기</option><option value="긴급">긴급</option><option value="정밀">정밀</option></select></label><label>구역 <select value={zoneFilter} aria-label="구역 필터" onChange={(event) => setZoneFilter(event.target.value)}><option value="all">전체</option>{[...new Set(inspections.map((i) => i.location))].map((location) => <option key={location} value={location}>{location}</option>)}</select></label><label>기간 <select value={periodFilter} aria-label="검사 기간 필터" onChange={(event) => setPeriodFilter(event.target.value)}><option value="all">전체 기간</option><option value="today">오늘</option><option value="week">최근 7일</option></select></label><label>정렬 <select aria-label="검사 목록 정렬" value={`${sortBy}-${sortDirection}`} onChange={(event) => { const [by, dir] = event.target.value.split('-') as ['date' | 'defects', 'asc' | 'desc']; setSortBy(by); setSortDirection(dir); }}><option value="date-desc">검사일 최신순</option><option value="date-asc">검사일 오래된순</option><option value="defects-desc">결함 많은순</option><option value="defects-asc">결함 적은순</option></select></label></div>
+              <div className="inspection-sort-tools"><label>로봇 연결 <select value={robotConnectionFilter} aria-label="로봇 연결 필터" onChange={(event) => { setRobotConnectionFilter(event.target.value as typeof robotConnectionFilter); setDashboardFilter('all'); }}><option value="all">전체</option><option value="live">연결됨</option><option value="connecting">연결 중</option><option value="offline">오프라인</option></select></label><label>유형 <select value={typeFilter} aria-label="검사 유형 필터" onChange={(event) => setTypeFilter(event.target.value)}><option value="all">전체</option><option value="정기">정기</option><option value="긴급">긴급</option><option value="정밀">정밀</option></select></label><label>구역 <select value={zoneFilter} aria-label="구역 필터" onChange={(event) => setZoneFilter(event.target.value)}><option value="all">전체</option>{[...new Set(inspections.map((i) => i.location))].map((location) => <option key={location} value={location}>{location}</option>)}</select></label><label>기간 <select value={periodFilter} aria-label="검사 기간 필터" onChange={(event) => setPeriodFilter(event.target.value)}><option value="all">전체 기간</option><option value="today">오늘</option><option value="week">최근 7일</option></select></label><label>정렬 <select aria-label="검사 목록 정렬" value={`${sortBy}-${sortDirection}`} onChange={(event) => { const [by, dir] = event.target.value.split('-') as ['date' | 'defects', 'asc' | 'desc']; setSortBy(by); setSortDirection(dir); }}><option value="date-desc">검사일 최신순</option><option value="date-asc">검사일 오래된순</option><option value="defects-desc">결함 많은순</option><option value="defects-asc">결함 적은순</option></select></label></div>
             </div>
             <div className="inspection-table-scroll"><div className="inspection-table-head">
               <span>검사 / 위치</span><span>검사일</span><span>검사 구간</span><span>담당자</span><span>로봇 ID</span><span>결함</span><span>검사 상태</span><span>로봇 연결</span><i />
@@ -345,6 +406,7 @@ export default function App() {
             <div className="inspection-table-body">
               {filteredInspections.map((inspection) => (
                 <button className="inspection-table-row" type="button" key={inspection.id} onClick={() => {
+                  updateInspectionUrl(inspection.id);
                   setSelectedInspectionId(inspection.id);
                   setSelectedDefectId(null);
                   setIsInspectionListOpen(false);
@@ -354,9 +416,9 @@ export default function App() {
                   <span className="inspection-row-range">{inspection.start_position_m.toFixed(1)} ~ {inspection.end_position_m.toFixed(1)} m</span>
                   <span className="inspection-row-assignee">{inspection.assignee}</span>
                   <span className="inspection-row-robot robot-id-cell">{inspection.robot_id}</span>
-                  <span className="inspection-row-count inspection-defect-count"><strong>{eventsMap[inspection.id]?.length ?? 0}<small>개</small></strong></span>
+                  <span className="inspection-row-count inspection-defect-count"><strong>{eventsMap[inspection.id]?.length ?? 0}<small>개</small></strong><span className="mini-severity-counts">{Object.entries(countSeverities(eventsMap[inspection.id] ?? [])).filter(([, count]) => count > 0).map(([level, count]) => <i className={level} key={level}>{({ high: '높음', medium: '보통', low: '낮음' } as Record<string, string>)[level]} {count}</i>)}</span></span>
                   <span className={`inspection-stage-tag ${inspection.inspection_status}`}>{inspection.inspection_status === 'scheduled' ? '예정' : inspection.inspection_status === 'in_progress' ? '진행 중' : '완료'}</span>
-                  <span className={`connection-status ${inspection.stream_status}`}><i className="connection-status-dot" />{streamStatusLabel[inspection.stream_status]}</span>
+                  {inspection.inspection_status === 'complete' ? <span className="inspection-connection-unused" aria-label="완료된 검사">—</span> : <span className={`connection-status ${inspection.stream_status}`}><i className="connection-status-dot" />{streamStatusLabel[inspection.stream_status]}</span>}
                   <span className="inspection-list-chevron">›</span>
                 </button>
               ))}
@@ -456,7 +518,7 @@ export default function App() {
             </div>
             <div className="viewer-viewport">
               <Suspense fallback={<div className="viewer-loading-state">3D 뷰어를 불러오는 중…</div>}><ThreeViewer
-                robotZ={selectedDefect?.observed_position_m ?? null}
+                robotPositionM={currentInspection.inspection_status === 'in_progress' ? currentInspection.robot_position_m ?? null : null}
                 defects={viewerDefects}
                 selectedDefectId={selectedDefectId}
                 onSelectDefect={setSelectedDefectId}
@@ -473,11 +535,11 @@ export default function App() {
 
           <div className="side-panel-card">
             <div className="side-panel-header">
-              <span className="side-panel-title"><DashboardIcon name="camera" /> 실시간 카메라</span>
-              <button className={`connection-status ${streamStatus}`} type="button" title="목업 로봇 연결 상태 변경" aria-label={`로봇 연결 상태 ${streamStatusLabel[streamStatus]}; 상태 변경`} onClick={cycleStreamStatus}><span className="connection-status-dot" />{streamStatusLabel[streamStatus]}</button>
+              <span className="side-panel-title"><DashboardIcon name="camera" /> {currentInspection.inspection_status === 'complete' ? '녹화 영상' : '실시간 카메라'}</span>
+              {currentInspection.inspection_status !== 'complete' && <button className={`connection-status ${streamStatus}`} type="button" title="목업 로봇 연결 상태 변경" aria-label={`로봇 연결 상태 ${streamStatusLabel[streamStatus]}; 상태 변경`} onClick={cycleStreamStatus}><span className="connection-status-dot" />{streamStatusLabel[streamStatus]}</button>}
             </div>
             <div className="camera-view-wrap">
-              <CameraViewport date={currentInspection.date} status={streamStatus} onReconnect={cycleStreamStatus} />
+              <CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} onReconnect={cycleStreamStatus} />
               <button className="view-action-button camera-expand-button" type="button" aria-label="카메라 뷰를 팝업으로 보기" title="팝업으로 보기" onClick={() => setExpandedView('camera')}>
                 <DashboardIcon name="expand" />
               </button>
@@ -488,27 +550,28 @@ export default function App() {
             <div className="side-panel-header">
               <span className="side-panel-title"><DashboardIcon name="chart" /> 검사 요약</span>
             </div>
-            <div className="stats-2x2-grid">
-              <div className="stat-cell-box">
+            {/* 핵심 수치 세 칸은 낮은 높이와 같은 글자 위계로 정리하고 심각도 분포는 아래에 넓게 둡니다. */}
+            <div className="stats-2x2-grid inspection-summary-grid">
+              <div className="stat-cell-box summary-primary-stat">
                 <div className="title">총 검사 구간</div>
                 <div className="val">{inspectionLengthM.toFixed(1)} m</div>
               </div>
-              <div className="stat-cell-box">
+              <div className="stat-cell-box summary-primary-stat">
                 <div className="title">총 결함 수</div>
                 <div className="val">{currentEvents.length}</div>
+              </div>
+              <div className="stat-cell-box summary-primary-stat">
+                <div className="title">결함 밀도</div>
+                <div className="val">{defectDensity}개/m</div>
               </div>
               <div className="stat-cell-box severity-stat-cell">
                 <div className="title">심각도별 결함 수</div>
                 <div className="severity-total">{currentEvents.length}<small>건</small></div><div className="severity-stack"><i className="high" style={{ width: `${currentEvents.length ? severityCounts.high / currentEvents.length * 100 : 0}%` }} /><i className="medium" style={{ width: `${currentEvents.length ? severityCounts.medium / currentEvents.length * 100 : 0}%` }} /><i className="low" style={{ width: `${currentEvents.length ? severityCounts.low / currentEvents.length * 100 : 0}%` }} /></div><div className="severity-counts"><span className="high">● 높음 {severityCounts.high}</span><span className="medium">● 보통 {severityCounts.medium}</span><span className="low">● 낮음 {severityCounts.low}</span></div>
               </div>
-              <div className="stat-cell-box">
-                <div className="title">결함 밀도</div>
-                <div className="val">{defectDensity}개/m</div>
-              </div>
             </div>
           </div>
 
-          <div className="side-panel-card">
+          <div className="side-panel-card defects-panel-card">
             <div className="side-panel-header">
               <span className="side-panel-title"><DashboardIcon name="warning" /> 주요 결함</span>
               <span className="count-pill">{currentEvents.length}</span>
@@ -525,10 +588,12 @@ export default function App() {
                     <div className={`defect-thumbnail ${severity.level}`} aria-hidden="true"><span /></div>
                     <div className="defect-meta-col">
                       <h4>{localizeDefectName(det.class_id)}</h4>
-                      <p>위치 {evt.observed_position_m?.toFixed(2) ?? '알 수 없음'} m · 길이 {evt.size?.length_mm ?? 42} mm · 폭 {evt.size?.width_mm ?? 18} mm</p><small>AI 신뢰도 {(det.score * 100).toFixed(0)}% · {selectedReviewStatus[evt.event_id] ?? evt.review_status ?? '미검토'}</small>
+                      <p>위치 {evt.observed_position_m?.toFixed(2) ?? '알 수 없음'} m · {evt.clock}시 방향</p>
+                      <p>길이 {evt.size?.length_mm ?? 42} mm · 폭 {evt.size?.width_mm ?? 18} mm</p>
+                      <small>AI 신뢰도 {(det.score * 100).toFixed(0)}%</small>
+                      {selected && <button className="defect-detail-button" type="button" aria-label={`${localizeDefectName(det.class_id)} 상세 검토`} onClick={(event) => { event.stopPropagation(); setActiveEvent(evt); setActiveReviewNote(evt.review.note); }}>상세 검토</button>}
                     </div>
-                    <span className={`risk-tag ${severity.level}`} title={severityTooltip(severity.level)}>{severity.label}</span>
-                    {selected && <button className="defect-detail-button" type="button" aria-label={`${localizeDefectName(det.class_id)} 상세 검토`} onClick={(event) => { event.stopPropagation(); setActiveEvent(evt); setActiveReviewNote(evt.review.note); }}>상세 검토</button>}
+                    <div className="defect-status-col"><span className={`risk-tag ${severity.level}`} title={severityTooltip(severity.level)}>{severity.label}</span><span className="defect-review-status">{selectedReviewStatus[evt.event_id] ?? evt.review_status ?? '미검토'}</span></div>
                   </div>
                 );
               })}
@@ -539,7 +604,7 @@ export default function App() {
         </div>
       </div>
 
-      {activeEvent && <div className="defect-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveEvent(null); }}><aside className="defect-drawer" role="dialog" aria-modal="true" aria-labelledby="defect-drawer-title"><header><div><span className="type-label">결함 상세 검토</span><h2 id="defect-drawer-title">프레임 #{activeEvent.frame_id}</h2></div><button type="button" title="닫기" aria-label="결함 상세 패널 닫기" onClick={() => setActiveEvent(null)}>×</button></header><div className="drawer-defect-image"><div className="defect-highlight-box" /></div><dl><div><dt>탐지 유형</dt><dd>{localizeDefectName(activeEvent.detections[0]?.class_id ?? '')}</dd></div><div><dt>위치</dt><dd>{activeEvent.observed_position_m?.toFixed(2) ?? '—'} m</dd></div><div><dt>크기</dt><dd>길이 {activeEvent.size?.length_mm ?? 42} mm · 폭 {activeEvent.size?.width_mm ?? 18} mm</dd></div><div><dt>AI 신뢰도</dt><dd>{((activeEvent.detections[0]?.score ?? 0) * 100).toFixed(0)}%</dd></div><div><dt>심각도</dt><dd>{getSeverity(activeEvent.detections[0]?.score ?? 0).label}</dd></div></dl><label className="drawer-memo">작업자 메모<textarea value={activeReviewNote} onChange={(event) => setActiveReviewNote(event.target.value)} placeholder="검토 메모를 입력하세요" /></label><div className="drawer-status-actions">{(['확인됨', '오탐', '보수 필요', '보수 완료'] as const).map((status) => <button type="button" key={status} className={selectedReviewStatus[activeEvent.event_id] === status ? 'active' : ''} onClick={() => { setSelectedReviewStatus((previous) => ({ ...previous, [activeEvent.event_id]: status })); void handleReview(activeEvent.event_id, status === '오탐' ? 'rejected' : 'confirmed', activeReviewNote, status); }}>{status}</button>)}</div></aside></div>}
+      {activeEvent && <div className="defect-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveEvent(null); }}><aside className="defect-drawer" role="dialog" aria-modal="true" aria-labelledby="defect-drawer-title"><header><div><span className="type-label">결함 상세 검토</span><h2 id="defect-drawer-title">프레임 #{activeEvent.frame_id}</h2></div><button type="button" title="닫기" aria-label="결함 상세 패널 닫기" onClick={() => setActiveEvent(null)}>×</button></header><div className="drawer-defect-image"><div className="defect-highlight-box" /></div><dl><div><dt>탐지 유형</dt><dd>{localizeDefectName(activeEvent.detections[0]?.class_id ?? '')}</dd></div><div><dt>위치</dt><dd>{activeEvent.observed_position_m?.toFixed(2) ?? '—'} m · {activeEvent.clock}시 방향</dd></div><div><dt>크기</dt><dd>길이 {activeEvent.size?.length_mm ?? 42} mm · 폭 {activeEvent.size?.width_mm ?? 18} mm</dd></div><div><dt>AI 신뢰도</dt><dd>{((activeEvent.detections[0]?.score ?? 0) * 100).toFixed(0)}%</dd></div><div><dt>심각도</dt><dd>{getSeverity(activeEvent.detections[0]?.score ?? 0).label}</dd></div></dl><label className="drawer-memo">작업자 메모<textarea value={activeReviewNote} onChange={(event) => setActiveReviewNote(event.target.value)} placeholder="검토 메모를 입력하세요" /></label><div className="drawer-status-actions">{(['확인됨', '오탐', '보수 필요', '보수 완료'] as const).map((status) => <button type="button" key={status} className={selectedReviewStatus[activeEvent.event_id] === status ? 'active' : ''} onClick={() => { setSelectedReviewStatus((previous) => ({ ...previous, [activeEvent.event_id]: status })); void handleReview(activeEvent.event_id, status === '오탐' ? 'rejected' : 'confirmed', activeReviewNote, status); }}>{status}</button>)}</div></aside></div>}
 
       {expandedView && (
         <div className="expanded-view-backdrop" onMouseDown={(event) => {
@@ -550,12 +615,12 @@ export default function App() {
             ref={expandedViewRef}
             role="dialog"
             aria-modal="true"
-            aria-label={expandedView === 'pipeline' ? '확대된 3D 파이프라인 뷰어' : '확대된 실시간 카메라 뷰'}
+            aria-label={expandedView === 'pipeline' ? '확대된 3D 파이프라인 뷰어' : currentInspection.inspection_status === 'complete' ? '확대된 녹화 영상' : '확대된 실시간 카메라 뷰'}
           >
             <header className="expanded-view-toolbar">
               <div className="expanded-view-heading">
                 <DashboardIcon name={expandedView === 'pipeline' ? 'box' : 'camera'} />
-                {expandedView === 'pipeline' ? '3D 파이프라인 뷰어' : '실시간 카메라 스트림'}
+                {expandedView === 'pipeline' ? '3D 파이프라인 뷰어' : currentInspection.inspection_status === 'complete' ? '녹화 영상' : '실시간 카메라 스트림'}
               </div>
               <div className="expanded-view-actions">
                 <button className="modal-action-button" type="button" onClick={() => void toggleFullscreen()} aria-label={isFullscreen ? '전체 화면 종료' : '전체 화면으로 보기'} title={isFullscreen ? '전체 화면 종료' : '전체 화면으로 보기'}>
@@ -567,8 +632,8 @@ export default function App() {
             </header>
             <div className={`expanded-view-viewport${expandedView === 'camera' ? ' expanded-camera-viewport' : ''}`}>
               {expandedView === 'pipeline'
-                ? <Suspense fallback={<div className="viewer-loading-state">3D 뷰어를 불러오는 중…</div>}><ThreeViewer robotZ={selectedDefect?.observed_position_m ?? null} defects={viewerDefects} selectedDefectId={selectedDefectId} onSelectDefect={setSelectedDefectId} pointCloudLoading={pointCloudLoading} rangeStartM={currentInspection.start_position_m} rangeEndM={currentInspection.end_position_m} /></Suspense>
-                : <CameraViewport date={currentInspection.date} status={streamStatus} expanded />}
+                ? <Suspense fallback={<div className="viewer-loading-state">3D 뷰어를 불러오는 중…</div>}><ThreeViewer robotPositionM={currentInspection.inspection_status === 'in_progress' ? currentInspection.robot_position_m ?? null : null} defects={viewerDefects} selectedDefectId={selectedDefectId} onSelectDefect={setSelectedDefectId} pointCloudLoading={pointCloudLoading} rangeStartM={currentInspection.start_position_m} rangeEndM={currentInspection.end_position_m} /></Suspense>
+                : <CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} expanded />}
             </div>
           </section>
         </div>
@@ -629,4 +694,13 @@ function createEmptyInspectionForm(): InspectionFormDraft {
     material: '콘크리트',
     memo: '',
   };
+}
+
+// 목록 미니 배지와 요약 수치에 동일한 심각도 분류 기준을 적용합니다.
+function countSeverities(events: DetectionEvent[]) {
+  return events.reduce((counts, event) => {
+    const score = event.detections[0]?.score ?? 0;
+    counts[score >= .8 ? 'high' : score >= .5 ? 'medium' : 'low'] += 1;
+    return counts;
+  }, { high: 0, medium: 0, low: 0 });
 }
