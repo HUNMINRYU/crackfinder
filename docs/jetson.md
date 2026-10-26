@@ -1,6 +1,19 @@
 # Jetson 첫 연결 체크리스트
 
-현재 저장소는 Jetson 실기기에서 검증되지 않았습니다. 노트북 mock 실행이 된다고 GPU 추론까지 된 것은 아닙니다.
+개발용 Jetson Orin Nano Super와 SC-100 USB 카메라에서 새 사진 촬영·전송을 검증했습니다.
+확인된 OS는 Ubuntu 24.04.5 LTS, L4T 39.2.1입니다. GPU 추론·실제 모델은 아직 검증하지 않았습니다.
+설치 환경을 다시 만들기 전에 현재 상태를 확인합니다.
+
+실제 촬영 명령은 API가 실행되는 Mac에서 사용합니다:
+
+```bash
+uv run python -m apps.edge.capture --ssh-target user@jetson \
+  --device-id jetson-dev --camera-name SC-100 --count 3 --interval 2
+```
+
+실제 SSH 대상으로 바꾸되 장치 이름은 IP가 바뀌어도 유지합니다.
+USB 카메라의 MJPEG 1280×720 입력과 v4l2-ctl을 사용합니다.
+CSI NoIR 카메라와 GPU 추론 성공을 이 시험 결과로 주장하지 않습니다.
 
 1. 기존 데이터를 백업하고 JetPack·메모리·저장공간을 기록합니다. 무조건 재설치하지 않습니다.
 2. 설치 환경 확인: cat /etc/nv_tegra_release, python3 --version, free -h, df -h /

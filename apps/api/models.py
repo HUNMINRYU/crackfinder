@@ -2,11 +2,12 @@
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 SourceMode = Literal["mock", "replay", "live"]
 Decision = Literal["pending", "confirmed", "rejected"]
 Coordinate = Annotated[float, Field(strict=True, ge=0, le=1)]
+DeviceId = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
 
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -69,4 +70,38 @@ class EventInput(Model):
 class ReviewInput(Model):
     decision: Decision
     note: str = Field(max_length=1000)
+
+
+class PhotoMetadata(Model):
+    captured_at: AwareDatetime
+    frame_id: int = Field(default=0, ge=0)
+    camera_name: str = Field(default="USB camera", min_length=1, max_length=100)
+
+    @field_validator("captured_at", mode="before")
+    @classmethod
+    def iso_input(cls, value: str | datetime) -> str | datetime:
+        return EventInput.iso_input(value)
+
+    @field_validator("camera_name")
+    @classmethod
+    def nonblank_camera(cls, value: str) -> str:
+        return InspectionInput.nonblank(value).strip()
+
+
+class PhotoInput(PhotoMetadata):
+    photo_id: UUID
+    device_id: DeviceId
+
+
+class StoredPhoto(PhotoMetadata):
+    id: UUID
+    device_id: DeviceId | None = None
+    inspection_id: UUID
+    received_at: AwareDatetime
+    source_mode: Literal["live"] = "live"
+    inference_status: Literal["not_run"] = "not_run"
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    size_bytes: int = Field(gt=0)
+    image_url: str
 

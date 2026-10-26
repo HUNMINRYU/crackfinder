@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "frame_id": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Frame Id",
+      "type": "integer"
+    },
+    "camera_name": {
+      "default": "USB camera",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Camera Name",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "device_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Device Id"
+    },
+    "inspection_id": {
+      "format": "uuid",
+      "title": "Inspection Id",
+      "type": "string"
+    },
+    "received_at": {
+      "format": "date-time",
+      "title": "Received At",
+      "type": "string"
+    },
+    "source_mode": {
+      "const": "live",
+      "default": "live",
+      "title": "Source Mode",
+      "type": "string"
+    },
+    "inference_status": {
+      "const": "not_run",
+      "default": "not_run",
+      "title": "Inference Status",
+      "type": "string"
+    },
+    "width": {
+      "exclusiveMinimum": 0,
+      "title": "Width",
+      "type": "integer"
+    },
+    "height": {
+      "exclusiveMinimum": 0,
+      "title": "Height",
+      "type": "integer"
+    },
+    "size_bytes": {
+      "exclusiveMinimum": 0,
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "image_url": {
+      "title": "Image Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "captured_at",
+    "id",
+    "inspection_id",
+    "received_at",
+    "width",
+    "height",
+    "size_bytes",
+    "image_url"
+  ],
+  "title": "StoredPhoto",
+  "type": "object"
+}

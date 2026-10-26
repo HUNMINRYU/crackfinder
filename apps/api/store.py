@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
+from apps.api.models import StoredPhoto
 
 
 def now():
@@ -31,6 +32,14 @@ class Store:
                     original TEXT NOT NULL, body TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS events_inspection ON events(inspection_id, seq);
+                CREATE TABLE IF NOT EXISTS photos (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    photo_id TEXT UNIQUE NOT NULL,
+                    inspection_id TEXT NOT NULL REFERENCES inspections(id),
+                    body TEXT NOT NULL,
+                    image BLOB NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS photos_inspection ON photos(inspection_id, seq);
             """)
 
     @contextmanager
@@ -92,3 +101,41 @@ class Store:
             body["review"] = review
             db.execute("UPDATE events SET body=? WHERE event_id=?", (canonical(body), event_id))
             return body, changed
+
+    def insert_photo(self, photo: StoredPhoto, image: bytes) -> tuple[StoredPhoto, bool]:
+        """Atomically retain one immutable receipt for each client photo ID."""
+        with self.lock, self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT body, image FROM photos WHERE photo_id=?",
+                                  (str(photo.id),)).fetchone()
+            if existing is not None:
+                stored = StoredPhoto.model_validate_json(existing[0])
+                if (stored.model_dump(exclude={"received_at"}) != photo.model_dump(exclude={"received_at"})
+                        or existing[1] != image):
+                    raise FileExistsError("photo_id already exists with a different payload")
+                return stored, False
+            row = db.execute("SELECT body FROM inspections WHERE id=?",
+                             (str(photo.inspection_id),)).fetchone()
+            if row is None:
+                raise KeyError(str(photo.inspection_id))
+            if json.loads(row[0])["source_mode"] != photo.source_mode:
+                raise ValueError("photos require a live inspection")
+            db.execute("INSERT INTO photos(photo_id, inspection_id, body, image) VALUES (?, ?, ?, ?)",
+                       (str(photo.id), str(photo.inspection_id), photo.model_dump_json(), image))
+        return photo, True
+
+    def photos(self, inspection_id: str | None, limit: int) -> list[StoredPhoto]:
+        with self.connect() as db:
+            if inspection_id is None:
+                rows = db.execute("SELECT body FROM photos ORDER BY seq DESC LIMIT ?", (limit,))
+            else:
+                rows = db.execute("SELECT body FROM photos WHERE inspection_id=? ORDER BY seq DESC LIMIT ?",
+                                  (inspection_id, limit))
+            return [StoredPhoto.model_validate_json(row[0]) for row in rows]
+
+    def photo_image(self, photo_id: str) -> bytes:
+        with self.connect() as db:
+            row = db.execute("SELECT image FROM photos WHERE photo_id=?", (photo_id,)).fetchone()
+            if row is None:
+                raise KeyError(photo_id)
+            return bytes(row[0])

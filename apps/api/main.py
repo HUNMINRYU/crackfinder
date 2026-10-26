@@ -1,4 +1,4 @@
-"""LOCAL LOOPBACK DEVELOPMENT ONLY. No auth, trained model, or motor commands.
+"""LOCAL LOOPBACK DEVELOPMENT ONLY. Real photos and mock inference are separate.
 Bind to 127.0.0.1, never a public/LAN interface. Run a single worker for WS fanout.
 """
 import asyncio
@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from apps.api.models import EventInput, InspectionInput, ReviewInput
 from apps.api.store import Store
+from apps.api.photos import router as photos_router
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
@@ -44,7 +45,8 @@ def create_app(db_path=None):
                 pass
         app.state.hub.clients.clear()
 
-    app = FastAPI(title="CrackFinder mock-only development API", lifespan=lifespan)
+    app = FastAPI(title="CrackFinder development API", lifespan=lifespan)
+    app.include_router(photos_router)
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
         errors = [{k: v for k, v in error.items() if k in {'type', 'loc', 'msg'}} for error in exc.errors()]
@@ -55,7 +57,8 @@ def create_app(db_path=None):
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "mode": "development", "mock_only": True, "model_version": "mock-v0"}
+        return {"status": "ok", "mode": "development", "mock_only": False,
+                "inference_mode": "mock_only", "model_version": "mock-v0"}
 
     @app.post("/inspections", status_code=201)
     async def create_inspection(payload: InspectionInput):

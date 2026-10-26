@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "frame_id": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Frame Id",
+      "type": "integer"
+    },
+    "camera_name": {
+      "default": "USB camera",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Camera Name",
+      "type": "string"
+    },
+    "photo_id": {
+      "format": "uuid",
+      "title": "Photo Id",
+      "type": "string"
+    },
+    "device_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "title": "Device Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "captured_at",
+    "photo_id",
+    "device_id"
+  ],
+  "title": "PhotoInput",
+  "type": "object"
+}
