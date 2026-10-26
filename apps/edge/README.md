@@ -77,3 +77,86 @@ uv run python -m apps.edge.capture --ssh-target user@jetson \
 
 웹에서 새 live 검사를 선택하면 사진과 `AI 분석 미실행`을 확인할 수 있습니다.
 실제 모델이나 위치 추정값은 생성하지 않습니다.
+
+## 미전송 사진 보관과 복구
+
+위 `apps.edge.capture`는 기존 즉시 업로드 명령입니다. API 중단에 대비하려면
+아래 **별도 명령 `apps.edge.recovery`**를 사용합니다. 기존 명령의 동작은 바꾸지 않았습니다.
+
+### 1. API가 켜져 있을 때 검사 준비
+
+저장소 루트에서 실행합니다. 공통 옵션 `--outbox`, `--base-url`, `--max-photos`,
+`--max-bytes`는 `prepare`·`capture`·`flush`·`status` **앞에** 적습니다.
+
+```bash
+uv run python -m apps.edge.recovery prepare --name "복구 가능한 사진 검사"
+```
+
+출력된 `inspection_id`를 보관합니다. 아래 `EXISTING_LIVE_INSPECTION_UUID`를 그 값으로
+바꿉니다. 검사 준비는 API가 켜져 있어야 하며, 실제로 존재하는 `live` 검사를 사용합니다.
+
+### 2. 새 사진 촬영과 보관
+
+```bash
+uv run python -m apps.edge.recovery capture \
+  --inspection-id EXISTING_LIVE_INSPECTION_UUID \
+  --ssh-target user@jetson --device-id jetson-dev --camera-name SC-100 \
+  --count 5 --interval 2
+```
+
+- 새 JPEG를 SSH로 받은 뒤, 사진 번호·검사 번호·장치·시각·프레임·카메라 이름과
+  원본을 Mac의 `runtime/pending-photos.sqlite3`에 한 트랜잭션으로 먼저 저장합니다.
+- API가 꺼져 있어도 SSH 촬영이 가능하면 지정한 횟수만큼 새 사진을 보관합니다.
+  각 촬영 뒤 대기 사진을 오래된 순서로 전송하므로 촬영 도중 API가 복구되면 함께 비웁니다.
+- 연결 오류와 서버 5xx는 원본을 남기고 다음 촬영을 진행합니다. 4xx, 잘못된 응답,
+  SSH·카메라·로컬 저장 오류는 촬영을 멈춥니다. 이미 보관한 사진은 지우지 않습니다.
+- API 성공 응답의 사진·검사·장치·촬영 정보와 바이트 수가 일치한 사진만 대기 목록에서
+  제거합니다. 서버 저장 뒤 응답만 잃어도 원래 번호로 재전송하여 중복 저장을 방지합니다.
+- 모든 촬영이 끝났지만 미전송 사진이 남으면 **종료 코드 3**입니다. 저장 실패로
+  모두 사라졌다는 뜻이 아닙니다. 마지막 JSON의 `pending`, `next_frame_id`를 확인합니다.
+- 새 촬영을 이어갈 때는 같은 검사 번호와 마지막 `next_frame_id`를 `--frame-id`로
+  지정합니다. 재실행만으로 프레임 번호를 자동 계산하지 않습니다.
+
+### 3. API를 복구한 뒤 재전송
+
+```bash
+uv run python -m apps.edge.recovery status
+uv run python -m apps.edge.recovery flush
+uv run python -m apps.edge.recovery status
+```
+
+`status`는 API·SSH 없이 대기 사진 수와 JPEG 바이트 합계를 표시합니다.
+`flush`는 새 사진을 찍지 않고 보관된 원본·번호를 그대로 전송합니다. 정상적으로 비우면
+종료 코드 0, `pending: 0`입니다. 프로그램을 종료했다가 다시 실행해도 같은 파일을 읽습니다.
+`Ctrl+C`는 종료 코드 130이며, 이미 커밋된 대기 사진은 유지합니다.
+
+### 보관 한도와 실행 환경
+
+- 기본 한도는 대기 사진 1,000장, JPEG 합계 256MiB입니다. 촬영 전에 최대 JPEG
+  한 장(8MiB)을 보관할 여유를 확인하므로 바이트 한도에 가까우면 일찍 중단할 수 있습니다.
+  꽉 찼다고 오래된 사진을 덮어쓰거나 버리지 않습니다.
+- 예: `uv run python -m apps.edge.recovery --max-photos 100 --max-bytes 67108864 status`.
+  한도는 JPEG 합계 기준이며 SQLite 파일·저널의 물리적 용량 상한이 아닙니다.
+- 다른 대기 파일은 `--outbox runtime/another-pending.sqlite3`로 지정합니다.
+  같은 대기 파일에는 촬영·복구 명령을 한 번에 하나만 실행합니다. 서버별 파일을 구분하고,
+  API DB와 같은 파일을 사용하지 않습니다.
+- API가 다른 포트라면 모든 네트워크 명령에 같은 `--base-url http://127.0.0.1:PORT`를
+  지정합니다. 다른 DB에 검사 번호가 없으면 404로 멈추고 원본을 남깁니다.
+  미전송 파일을 지우거나 사진 번호를 새로 만들어 문제를 숨기지 않습니다.
+- 대기 사진은 **현재 촬영 제어기인 Mac의 영구 보관 파일**에 있습니다. Jetson에
+  프로그램을 설치하거나 Jetson 단독 오프라인 촬영을 구현하지 않았습니다.
+  Jetson 전원·카메라·SSH가 끊기면 새 촬영은 멈추며, 이미 Mac에 보관한 사진만 복구합니다.
+- API 주소는 계속 loopback HTTP만 허용하고 프록시 환경변수를 사용하지 않습니다.
+  AI 분석·모터·거리 센서·영상 스트리밍은 이 명령의 범위가 아닙니다.
+
+실제 카메라가 있는 담당자는 아래 수동 검증 도구로 API 중단·다섯 장 보관·재시작·복구를
+한 번에 확인할 수 있습니다. **새 사진 다섯 장을 촬영**하고, 별도의 검증용 DB와
+대기 파일을 `runtime/`에 보관합니다. 기본 사용자 DB나 기존 API를 중단하지 않습니다.
+
+```bash
+uv run --no-sync python tests/check_photo_recovery.py \
+  --ssh-target user@jetson --device-id jetson-dev
+```
+
+구성 의도: 검사 준비 → 촬영·보관 → 상태 확인·복구 순서로 바로 실행할 수 있게 나눴습니다.
+현재 Mac 보관과 향후 Jetson 단독 보관을 구분하여 실제로 가능한 복구 범위를 명시했습니다.

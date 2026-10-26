@@ -12,6 +12,7 @@ Jetson Orin Nano와 점검 로봇을 연결하기 전에, 네 명이 같은 데�
 
 - Python mock 생산기 → FastAPI → SQLite 저장 → React 웹 표시
 - Jetson USB 카메라 새 촬영 → 인증된 SSH 전송 → 로컬 API·SQLite 사진 저장 → 웹 조회
+- 복구용 촬영 CLI: Mac에 원본·사진 번호를 먼저 보관하고, API 중단 후 같은 사진을 중복 없이 재전송
 - 점검 목록, 이벤트 조회, 작업자의 확인·기각·대기 및 메모 저장
 - 스키마 검증, 중복 이벤트 처리, WebSocket 알림 API
 - 웹의 2초 간격 HTTP 조회 및 연결 오류 표시
@@ -77,6 +78,11 @@ uv run python -m apps.edge.capture --ssh-target user@jetson --device-id jetson-d
 이미지와 촬영 정보는 SQLite에 함께 보존됩니다.
 장치 ID는 IP가 바뀌어도 유지합니다. 사진 ID는 촬영 측이 생성하며 같은 사진의 동일 재전송은 중복 저장하지 않습니다.
 [연결 조건·기존 검사에 사진 추가·실패 시 확인 방법](apps/edge/README.md#usb-카메라-새-사진-촬영)
+
+API 중단에 대비해 사진을 보관하려면 별도의
+[미전송 사진 복구 명령](apps/edge/README.md#미전송-사진-보관과-복구)을 사용하세요.
+대기 사진은 현재 촬영을 제어하는 Mac에 저장됩니다. Jetson 단독 촬영이나
+Jetson–Mac SSH 단절 중 촬영을 구현한 것은 아닙니다.
 
 ## 10월 1주차 공유 준비
 

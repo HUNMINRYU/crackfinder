@@ -10,21 +10,21 @@ from apps.api.models import EventInput
 from packages.inference import MockPredictor
 
 
-def count_value(value):
+def count_value(value: str) -> int:
     number = int(value)
     if number < 1:
         raise argparse.ArgumentTypeError("count must be >= 1")
     return number
 
 
-def interval_value(value):
+def interval_value(value: str) -> float:
     number = float(value)
     if not math.isfinite(number) or number < 0:
         raise argparse.ArgumentTypeError("interval must be finite and >= 0")
     return number
 
 
-def local_url(value):
+def local_url(value: str) -> str:
     parsed = urlparse(value)
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed.username or parsed.password:
         raise argparse.ArgumentTypeError("base-url must be a local loopback HTTP URL")
