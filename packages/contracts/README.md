@@ -46,6 +46,15 @@ WebSocket: {"type":"detection"|"review","event":저장된_이벤트}. DB에 revi
 - 요청 메타데이터: `schemas/photo-upload.schema.json`, 예제: `examples/photo-upload.json`.
 - 저장 응답: `schemas/stored-photo.schema.json`. 실제 HTTP 명세는 `/openapi.json`에서 확인합니다.
 
+## AI 결과와 사진 연결 (2026-10-26)
+
+- 탐지 이벤트에 선택 항목 `photo_id`를 추가했습니다. 값이 있으면 같은 검사에 저장된 사진이어야 하며, 아니면 422입니다.
+  `photo_id`가 없는 기존 1.0 이벤트는 저장 응답에도 `photo_id`가 나타나지 않아 재전송 비교가 그대로입니다.
+- 사진의 `inference_status`는 `not_run` / `done` / `failed`입니다. `photo_id`가 담긴 이벤트가 저장되면 `done`이 됩니다.
+- 분석 실패는 `PUT /photos/{photo_id}/analysis`에 `{"status":"failed","model_version","error"}`로 기록합니다. 이미 `done`인 사진은 409로 거부합니다.
+- `GET /photos?inference_status=not_run`으로 분석 대기 사진만 조회합니다. 업로드 응답(영수증)은 바뀌지 않으며, 현재 상태는 조회 시 합쳐서 보여줍니다.
+- 묶음 클래스(AI 파트 C안 등)는 팀 결정 전이라 아직 필드를 두지 않았습니다. `class_id`에는 모델 원본 코드(예: `CR`)를 그대로 저장합니다.
+
 **호출부 변경:** 과거 사진 업로드 호출에는 `photo_id`, `device_id`가 없었습니다.
 이제 두 항목이 빠지면 422이며, 촬영 CLI에는 `--device-id`를 명시해야 합니다.
 기존 저장 데이터는 유지되지만 예전 클라이언트 코드는 새 계약에 맞춰 갱신해야 합니다.

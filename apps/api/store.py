@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
-from apps.api.models import StoredPhoto
+from apps.api.models import AnalysisFailure, InferenceStatus, StoredPhoto
 
 
 def now():
@@ -40,6 +40,13 @@ class Store:
                     image BLOB NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS photos_inspection ON photos(inspection_id, seq);
+                CREATE TABLE IF NOT EXISTS photo_analysis (
+                    photo_id TEXT PRIMARY KEY REFERENCES photos(photo_id),
+                    status TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    error TEXT,
+                    updated_at TEXT NOT NULL
+                );
             """)
 
     @contextmanager
@@ -85,9 +92,17 @@ class Store:
                 raise ValueError("inspection_id does not exist")
             if json.loads(row[0])["source_mode"] != payload["source_mode"]:
                 raise ValueError("source_mode must match inspection")
+            photo_id = payload.get("photo_id")
+            if photo_id is not None:
+                photo = db.execute("SELECT inspection_id FROM photos WHERE photo_id=?", (photo_id,)).fetchone()
+                if photo is None or photo[0] != payload["inspection_id"]:
+                    raise ValueError("photo_id must name a stored photo of the same inspection")
             body = {**payload, "review": {"decision": "pending", "note": ""}, "received_at": now()}
             db.execute("INSERT INTO events(event_id, inspection_id, original, body) VALUES (?, ?, ?, ?)",
                        (payload["event_id"], payload["inspection_id"], original, canonical(body)))
+            if photo_id is not None:
+                db.execute("INSERT OR REPLACE INTO photo_analysis VALUES (?, 'done', ?, NULL, ?)",
+                           (photo_id, payload["model_version"], body["received_at"]))
             return body, True
 
     def review(self, event_id, review):
@@ -124,14 +139,34 @@ class Store:
                        (str(photo.id), str(photo.inspection_id), photo.model_dump_json(), image))
         return photo, True
 
-    def photos(self, inspection_id: str | None, limit: int) -> list[StoredPhoto]:
+    def photos(self, inspection_id: str | None, limit: int,
+               status: InferenceStatus | None = None) -> list[StoredPhoto]:
+        """Upload receipts stay immutable; the current analysis status is joined on read."""
         with self.connect() as db:
-            if inspection_id is None:
-                rows = db.execute("SELECT body FROM photos ORDER BY seq DESC LIMIT ?", (limit,))
-            else:
-                rows = db.execute("SELECT body FROM photos WHERE inspection_id=? ORDER BY seq DESC LIMIT ?",
-                                  (inspection_id, limit))
-            return [StoredPhoto.model_validate_json(row[0]) for row in rows]
+            rows = db.execute(
+                """SELECT p.body, COALESCE(a.status, 'not_run') FROM photos p
+                   LEFT JOIN photo_analysis a ON a.photo_id = p.photo_id
+                   WHERE (?1 IS NULL OR p.inspection_id = ?1)
+                     AND (?2 IS NULL OR COALESCE(a.status, 'not_run') = ?2)
+                   ORDER BY p.seq DESC LIMIT ?3""",
+                (inspection_id, status, limit))
+            return [StoredPhoto.model_validate_json(body).model_copy(update={"inference_status": current})
+                    for body, current in rows]
+
+    def mark_analysis_failed(self, photo_id: str, failure: AnalysisFailure) -> dict[str, str]:
+        """Record a failed analysis; a photo that already has a stored result keeps it."""
+        with self.lock, self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM photos WHERE photo_id=?", (photo_id,)).fetchone() is None:
+                raise KeyError(photo_id)
+            current = db.execute("SELECT status FROM photo_analysis WHERE photo_id=?", (photo_id,)).fetchone()
+            if current is not None and current[0] == "done":
+                raise FileExistsError("photo already has an analysis result")
+            updated_at = now()
+            db.execute("INSERT OR REPLACE INTO photo_analysis VALUES (?, 'failed', ?, ?, ?)",
+                       (photo_id, failure.model_version, failure.error, updated_at))
+        return {"photo_id": photo_id, "status": "failed", "model_version": failure.model_version,
+                "error": failure.error, "updated_at": updated_at}
 
     def photo_image(self, photo_id: str) -> bytes:
         with self.connect() as db:

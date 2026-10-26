@@ -57,8 +57,12 @@
       "type": "string"
     },
     "inference_status": {
-      "const": "not_run",
       "default": "not_run",
+      "enum": [
+        "not_run",
+        "done",
+        "failed"
+      ],
       "title": "Inference Status",
       "type": "string"
     },

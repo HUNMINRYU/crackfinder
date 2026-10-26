@@ -94,6 +94,18 @@
         "null"
       ],
       "minimum": 0
+    },
+    "photo_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Optional. Stored photo this analysis result belongs to; must be a photo of the same inspection."
     }
   }
 }

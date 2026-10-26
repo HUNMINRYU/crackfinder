@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 SourceMode = Literal["mock", "replay", "live"]
 Decision = Literal["pending", "confirmed", "rejected"]
+InferenceStatus = Literal["not_run", "done", "failed"]
 Coordinate = Annotated[float, Field(strict=True, ge=0, le=1)]
 DeviceId = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
 
@@ -47,6 +48,7 @@ class EventInput(Model):
     model_version: str = Field(min_length=1, max_length=200)
     detections: list[Detection]
     observed_position_m: float | None = Field(ge=0, strict=True)
+    photo_id: UUID | None = None
 
     @field_validator("captured_at", mode="before")
     @classmethod
@@ -99,9 +101,15 @@ class StoredPhoto(PhotoMetadata):
     inspection_id: UUID
     received_at: AwareDatetime
     source_mode: Literal["live"] = "live"
-    inference_status: Literal["not_run"] = "not_run"
+    inference_status: InferenceStatus = "not_run"
     width: int = Field(gt=0)
     height: int = Field(gt=0)
     size_bytes: int = Field(gt=0)
     image_url: str
+
+
+class AnalysisFailure(Model):
+    status: Literal["failed"]
+    model_version: str = Field(min_length=1, max_length=200)
+    error: str = Field(min_length=1, max_length=500)
 

@@ -160,3 +160,18 @@ uv run --no-sync python tests/check_photo_recovery.py \
 
 구성 의도: 검사 준비 → 촬영·보관 → 상태 확인·복구 순서로 바로 실행할 수 있게 나눴습니다.
 현재 Mac 보관과 향후 Jetson 단독 보관을 구분하여 실제로 가능한 복구 범위를 명시했습니다.
+
+## 저장된 사진 AI 분석 (YOLO)
+
+분석하지 않은 사진(`inference_status: not_run`)을 가져와 YOLO로 판정하고, 결과를 `photo_id`가 연결된 탐지 이벤트로 저장합니다.
+같은 사진·같은 모델 버전은 항상 같은 `event_id`를 쓰므로 다시 실행해도 결과가 중복되지 않습니다.
+
+```bash
+uv sync --group inference   # 처음 한 번: ultralytics·torch 설치(AGPL-3.0, 수 GB)
+uv run --no-sync python -m apps.edge.analyze --model best.pt --model-version crackfinder-yolov8m-r1
+```
+
+- `--model`: AI 담당이 준 가중치 파일. 연결 확인만 할 때는 공개 `yolov8n.pt`(COCO 사물 80종, 균열 모델 아님)를 써도 됩니다.
+- `--inspection-id`로 특정 검사만, `--conf`·`--imgsz`로 판정 기준·입력 크기를 바꿉니다.
+- 모델 오류나 형식이 맞지 않는 출력은 해당 사진을 `failed`로 기록하고 다음 사진으로 넘어갑니다. API 통신 오류는 종료 코드 1로 멈춥니다.
+- 웹의 사진 패널 하단에 미실행·완료·실패 상태가 표시되고, 결과는 탐지 이벤트 목록에 나타납니다.

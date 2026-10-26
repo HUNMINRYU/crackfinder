@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from apps.api.models import PhotoInput, StoredPhoto
+from apps.api.models import AnalysisFailure, InferenceStatus, PhotoInput, StoredPhoto
 
 router = APIRouter()
 MAX_PHOTO_BYTES: Final = 8 * 1024 * 1024
@@ -68,8 +68,23 @@ async def upload_photo(
 
 @router.get("/photos", response_model=list[StoredPhoto])
 def photos(request: Request, inspection_id: UUID | None = None,
+           inference_status: InferenceStatus | None = None,
            limit: int = Query(200, ge=1, le=200)) -> list[StoredPhoto]:
-    return request.app.state.store.photos(str(inspection_id) if inspection_id else None, limit)
+    return request.app.state.store.photos(str(inspection_id) if inspection_id else None, limit,
+                                          inference_status)
+
+
+@router.put("/photos/{photo_id}/analysis",
+            responses={404: {"description": "Photo not found"},
+                       409: {"description": "Photo already has an analysis result"}})
+def record_analysis_failure(photo_id: UUID, failure: AnalysisFailure, request: Request) -> dict[str, str]:
+    """Successful analyses are recorded by POST /events with photo_id; this records failures."""
+    try:
+        return request.app.state.store.mark_analysis_failed(str(photo_id), failure)
+    except KeyError as exc:
+        raise HTTPException(404, "photo not found") from exc
+    except FileExistsError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.get("/photos/{photo_id}/image")

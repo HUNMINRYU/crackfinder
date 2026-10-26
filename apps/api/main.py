@@ -70,8 +70,12 @@ def create_app(db_path=None):
 
     @app.post("/events")
     async def create_event(payload: EventInput):
+        data = payload.model_dump(mode="json")
+        if data["photo_id"] is None:
+            # Keep events without a photo byte-identical to schema 1.0 payloads for retries.
+            del data["photo_id"]
         try:
-            body, created = app.state.store.insert_event(payload.model_dump(mode="json"))
+            body, created = app.state.store.insert_event(data)
         except FileExistsError as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:

@@ -1,5 +1,13 @@
 # Inference integration contract
 
+## YOLO 어댑터 (2026-10-26)
+
+`packages/inference/yolo.py`의 `YoloPredictor(weights, conf, imgsz).predict_jpeg(jpeg_bytes)`는
+Ultralytics YOLO 결과를 아래 detection 배열(정규화 xywh)로 바꿉니다. `class_id`는 모델의 클래스 이름입니다.
+선택 의존성이라 `uv sync --group inference`로 설치합니다(torch 포함, 수 GB).
+Ultralytics는 **AGPL-3.0** 라이선스입니다. 결과물을 외부에 배포하거나 서비스로 공개하기 전에 조건을 확인합니다.
+실행은 `apps/edge/analyze.py`(분석 대기 사진 → 추론 → `photo_id` 연결 이벤트 저장)가 담당합니다.
+
 현재는 **MockPredictor만** 제공합니다. 학습 가중치, 실제 이미지 분석, live 추론은 없습니다.
 `from packages.inference import MockPredictor`로 가져와 `predict(frame_id)`를 호출합니다.
 동일 frame_id에는 동일 score/box를 반환하며 버전은 `mock-v0`입니다.
