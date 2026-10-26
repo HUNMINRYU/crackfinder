@@ -12,13 +12,25 @@ type DashboardIconName = 'box' | 'calendar' | 'camera' | 'chart' | 'warning' | '
 type ExpandedView = 'pipeline' | 'camera' | null;
 type StreamStatus = 'live' | 'connecting' | 'offline';
 type DefectLevel = 'high' | 'medium' | 'low';
+const DELETED_INSPECTIONS_STORAGE_KEY = 'crackfinder-deleted-inspections';
+
+// 삭제한 기본 목업 검사는 현재 탭 세션에서 다시 나타나지 않도록 ID만 보관합니다.
+function getDeletedInspectionIds(): string[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DELETED_INSPECTIONS_STORAGE_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 // 새 검사만 현재 브라우저 탭 세션에 보관해 상세 주소 새로고침도 같은 목업을 복원합니다.
 function getInitialInspections(): Inspection[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem('crackfinder-created-inspections') || '[]') as Inspection[];
     const created = Array.isArray(saved) ? saved.filter((inspection) => inspection && typeof inspection.id === 'string' && typeof inspection.name === 'string') : [];
-    return [...created, ...INITIAL_INSPECTIONS];
+    const deleted = new Set(getDeletedInspectionIds());
+    return [...created, ...INITIAL_INSPECTIONS.filter((inspection) => !deleted.has(inspection.id))];
   } catch {
     return INITIAL_INSPECTIONS;
   }
@@ -55,6 +67,25 @@ function CameraViewport({ date, status, recorded = false, expanded = false, onRe
         {!recorded && status === 'offline' && onReconnect && <button className="camera-reconnect-button" type="button" onClick={onReconnect}>다시 연결</button>}
       </div>
     </div>
+  );
+}
+
+/** 검사 구간 위에 실제 결함 위치와 진행 중인 로봇 위치를 겹쳐 보여줍니다. */
+function InspectionRangeTrack({ inspection, events }: { inspection: Inspection; events: DetectionEvent[] }) {
+  const length = Math.max(0, inspection.end_position_m - inspection.start_position_m);
+  const positionPercent = (position: number) => Math.max(0, Math.min(100, ((position - inspection.start_position_m) / (length || 1)) * 100));
+  const robotPosition = inspection.inspection_status === 'in_progress' ? inspection.robot_position_m : undefined;
+
+  return (
+    <span className="inspection-range-track" aria-hidden="true">
+      {robotPosition != null && <i className="inspection-range-progress" style={{ width: `${positionPercent(robotPosition)}%` }} />}
+      {events.filter((event) => event.observed_position_m != null).map((event) => {
+        const score = event.detections[0]?.score ?? 0;
+        const severity = score >= 0.8 ? 'high' : score >= 0.5 ? 'medium' : 'low';
+        return <i className={`inspection-range-defect ${severity}`} key={event.event_id} style={{ left: `${positionPercent(event.observed_position_m!)}%` }} />;
+      })}
+      {robotPosition != null && <i className="inspection-range-robot" style={{ left: `${positionPercent(robotPosition)}%` }} />}
+    </span>
   );
 }
 
@@ -95,6 +126,10 @@ function DashboardIcon({ name }: { name: DashboardIconName }) {
 export default function App() {
   // 백엔드 연동 전까지 화면 상태는 프론트엔드 안에서 관리합니다.
   const [inspections, setInspections] = useState<Inspection[]>(getInitialInspections);
+  const [deletedInspectionIds, setDeletedInspectionIds] = useState<string[]>(getDeletedInspectionIds);
+  const [selectedInspectionIds, setSelectedInspectionIds] = useState<string[]>([]);
+  const [isInspectionSelectionMode, setIsInspectionSelectionMode] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [initialRoute] = useState(() => getInspectionRoute(inspections));
   const [selectedInspectionId, setSelectedInspectionId] = useState<string>(initialRoute.inspectionId);
   const [eventsMap, setEventsMap] = useState(INITIAL_EVENTS);
@@ -111,6 +146,8 @@ export default function App() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [typeFilter, setTypeFilter] = useState('all');
   const [robotConnectionFilter, setRobotConnectionFilter] = useState<'all' | StreamStatus>('all');
+  // 보조 필터는 사용자가 펼칠 때만 보여 기본 목록 도구의 밀도를 낮춥니다.
+  const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [isExportingReport, setIsExportingReport] = useState(false);
   const [reportExportError, setReportExportError] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
@@ -138,6 +175,14 @@ export default function App() {
     }
   }, [inspections]);
 
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DELETED_INSPECTIONS_STORAGE_KEY, JSON.stringify(deletedInspectionIds));
+    } catch {
+      // 저장이 제한된 브라우저에서도 현재 화면의 선택·삭제 상태는 계속 유지합니다.
+    }
+  }, [deletedInspectionIds]);
+
   // 브라우저 뒤로·앞으로 이동도 주소의 검사 선택과 화면 상태에 맞춥니다.
   useEffect(() => {
     const handlePopState = () => {
@@ -150,7 +195,7 @@ export default function App() {
   }, [inspections]);
 
   // 상세 패널이 같은 검사 정보를 기준으로 상태와 수치를 표시하도록 선택 항목에서 값을 계산합니다.
-  const currentInspection = inspections.find(i => i.id === selectedInspectionId) || inspections[0];
+  const currentInspection = inspections.find(i => i.id === selectedInspectionId) || inspections[0] || INITIAL_INSPECTIONS[0];
   const currentEvents = eventsMap[selectedInspectionId] || [];
   const streamStatus = currentInspection.stream_status;
 
@@ -198,8 +243,46 @@ export default function App() {
     const value = sortBy === 'date' ? a.date.localeCompare(b.date) : (eventsMap[a.id]?.length ?? 0) - (eventsMap[b.id]?.length ?? 0);
     return sortDirection === 'asc' ? value : -value;
   });
+  const allVisibleInspectionsSelected = filteredInspections.length > 0 && filteredInspections.every((inspection) => selectedInspectionIds.includes(inspection.id));
+  const toggleVisibleInspections = () => {
+    const visibleIds = filteredInspections.map((inspection) => inspection.id);
+    setSelectedInspectionIds((previous) => allVisibleInspectionsSelected
+      ? previous.filter((id) => !visibleIds.includes(id))
+      : [...new Set([...previous, ...visibleIds])]);
+  };
+  const toggleInspectionSelection = (inspectionId: string) => {
+    setSelectedInspectionIds((previous) => previous.includes(inspectionId)
+      ? previous.filter((id) => id !== inspectionId)
+      : [...previous, inspectionId]);
+  };
+  // 검사명과 행 끝 화살표가 같은 상세 화면 전환을 공유합니다.
+  const openInspection = (inspectionId: string) => {
+    updateInspectionUrl(inspectionId);
+    setSelectedInspectionId(inspectionId);
+    setSelectedDefectId(null);
+    setIsInspectionListOpen(false);
+  };
+  const deleteSelectedInspections = () => {
+    const idsToDelete = new Set(selectedInspectionIds);
+    const initialIdsToDelete = inspections
+      .filter((inspection) => idsToDelete.has(inspection.id) && INITIAL_INSPECTIONS.some((initial) => initial.id === inspection.id))
+      .map((inspection) => inspection.id);
+    const removedEventIds = new Set(inspections
+      .filter((inspection) => idsToDelete.has(inspection.id))
+      .flatMap((inspection) => eventsMap[inspection.id] ?? [])
+      .map((event) => event.event_id));
+
+    setInspections((previous) => previous.filter((inspection) => !idsToDelete.has(inspection.id)));
+    setEventsMap((previous) => Object.fromEntries(Object.entries(previous).filter(([inspectionId]) => !idsToDelete.has(inspectionId))));
+    setSelectedReviewStatus((previous) => Object.fromEntries(Object.entries(previous).filter(([eventId]) => !removedEventIds.has(eventId))));
+    setDeletedInspectionIds((previous) => [...new Set([...previous, ...initialIdsToDelete])]);
+    setSelectedInspectionIds([]);
+    setSelectedDefectId(null);
+    setIsDeleteConfirmOpen(false);
+  };
 
   const connectionChecks = inspections.filter((inspection) => inspection.inspection_status !== 'complete' && inspection.stream_status !== 'live');
+  const activeAdvancedFilterCount = [robotConnectionFilter !== 'all', typeFilter !== 'all', zoneFilter !== 'all', periodFilter !== 'all'].filter(Boolean).length;
   // 요약 카드를 누르면 이전 필터와 충돌하지 않도록 같은 집계 기준으로 목록을 다시 엽니다.
   const applyDashboardFilter = (filter: typeof dashboardFilter) => {
     setDashboardFilter(filter); setStatusFilter('all'); setRobotConnectionFilter('all');
@@ -380,10 +463,10 @@ export default function App() {
             </div>
           </div>
 
-          <div className="home-summary-grid">
-            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('all')}><span>등록 검사</span><strong>{inspections.length}<small>건</small></strong><small className="summary-subtext">진행 중 {inspections.filter((item) => item.inspection_status === 'in_progress').length} · 완료 {inspections.filter((item) => item.inspection_status === 'complete').length}</small><i className="summary-icon"><DashboardIcon name="chart" /></i></button>
-            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('offline')}><span>연결 확인 필요</span><strong>{connectionChecks.length}<small>건</small></strong><small className="summary-subtext">연결 중 {connectionChecks.filter((item) => item.stream_status === 'connecting').length} · 오프라인 {connectionChecks.filter((item) => item.stream_status === 'offline').length}</small><i className="summary-icon orange"><DashboardIcon name="camera" /></i></button>
-            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('defects')}><span>탐지 결함</span><strong>{totalDefects}<small>건</small></strong><small className="summary-subtext">높음 {totalSeverityCounts.high} · 보통 {totalSeverityCounts.medium} · 낮음 {totalSeverityCounts.low}</small><i className="summary-icon red"><DashboardIcon name="warning" /></i></button>
+          <div className="home-summary-grid" aria-label="검사 현황 요약">
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('all')}><span>등록 검사</span><strong>{inspections.length}<small>건</small></strong><small className="summary-subtext">진행 중 {inspections.filter((item) => item.inspection_status === 'in_progress').length} · 완료 {inspections.filter((item) => item.inspection_status === 'complete').length}</small></button>
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('offline')}><span>연결 확인 필요</span><strong>{connectionChecks.length}<small>건</small></strong><small className="summary-subtext">연결 중 {connectionChecks.filter((item) => item.stream_status === 'connecting').length} · 오프라인 {connectionChecks.filter((item) => item.stream_status === 'offline').length}</small></button>
+            <button className="home-summary-card" type="button" onClick={() => applyDashboardFilter('defects')}><span>탐지 결함</span><strong>{totalDefects}<small>건</small></strong><small className="summary-subtext">높음 {totalSeverityCounts.high} · 보통 {totalSeverityCounts.medium} · 낮음 {totalSeverityCounts.low}</small></button>
           </div>
 
           <section className="main-inspection-panel">
@@ -395,38 +478,67 @@ export default function App() {
               </label>
             </div>
             <div className="inspection-list-tools">
-              <div className="filter-chips" role="group" aria-label="검사 상태 필터">
-                {([['all', '전체'], ['in_progress', '진행 중'], ['complete', '완료']] as const).map(([value, label]) => <button key={value} type="button" className={statusFilter === value ? 'active' : ''} onClick={() => { setStatusFilter(value); setDashboardFilter('all'); }}>{label}</button>)}
+              <div className="inspection-filter-actions">
+                <div className="filter-chips" role="group" aria-label="검사 상태 필터">
+                  {([['all', '전체'], ['in_progress', '진행 중'], ['complete', '완료']] as const).map(([value, label]) => <button key={value} type="button" className={statusFilter === value ? 'active' : ''} onClick={() => { setStatusFilter(value); setDashboardFilter('all'); }}>{label}</button>)}
+                </div>
+                <div className="inspection-selection-controls">
+                  <button type="button" className={`inspection-selection-toggle${isInspectionSelectionMode ? ' active' : ''}`} onClick={() => {
+                    setIsInspectionSelectionMode((previous) => !previous);
+                    setSelectedInspectionIds([]);
+                  }}>{isInspectionSelectionMode ? '선택 취소' : '선택'}</button>
+                  {isInspectionSelectionMode && <div className="inspection-selection-actions"><small>선택 {selectedInspectionIds.length}건</small><button type="button" className="inspection-delete-button" disabled={selectedInspectionIds.length === 0} onClick={() => setIsDeleteConfirmOpen(true)}>삭제</button></div>}
+                </div>
               </div>
-              <div className="inspection-sort-tools"><label>로봇 연결 <select value={robotConnectionFilter} aria-label="로봇 연결 필터" onChange={(event) => { setRobotConnectionFilter(event.target.value as typeof robotConnectionFilter); setDashboardFilter('all'); }}><option value="all">전체</option><option value="live">연결됨</option><option value="connecting">연결 중</option><option value="offline">오프라인</option></select></label><label>유형 <select value={typeFilter} aria-label="검사 유형 필터" onChange={(event) => setTypeFilter(event.target.value)}><option value="all">전체</option><option value="정기">정기</option><option value="긴급">긴급</option><option value="정밀">정밀</option></select></label><label>구역 <select value={zoneFilter} aria-label="구역 필터" onChange={(event) => setZoneFilter(event.target.value)}><option value="all">전체</option>{[...new Set(inspections.map((i) => i.location))].map((location) => <option key={location} value={location}>{location}</option>)}</select></label><label>기간 <select value={periodFilter} aria-label="검사 기간 필터" onChange={(event) => setPeriodFilter(event.target.value)}><option value="all">전체 기간</option><option value="today">오늘</option><option value="week">최근 7일</option></select></label><label>정렬 <select aria-label="검사 목록 정렬" value={`${sortBy}-${sortDirection}`} onChange={(event) => { const [by, dir] = event.target.value.split('-') as ['date' | 'defects', 'asc' | 'desc']; setSortBy(by); setSortDirection(dir); }}><option value="date-desc">검사일 최신순</option><option value="date-asc">검사일 오래된순</option><option value="defects-desc">결함 많은순</option><option value="defects-asc">결함 적은순</option></select></label></div>
+              <div className="inspection-list-quick-tools">
+                <label className="inspection-sort-control">정렬 <select aria-label="검사 목록 정렬" value={`${sortBy}-${sortDirection}`} onChange={(event) => { const [by, dir] = event.target.value.split('-') as ['date' | 'defects', 'asc' | 'desc']; setSortBy(by); setSortDirection(dir); }}><option value="date-desc">검사일 최신순</option><option value="date-asc">검사일 오래된순</option><option value="defects-desc">결함 많은순</option><option value="defects-asc">결함 적은순</option></select></label>
+                <button className={`advanced-filter-toggle${isAdvancedFilterOpen ? ' active' : ''}`} type="button" aria-expanded={isAdvancedFilterOpen} aria-controls="advanced-inspection-filters" onClick={() => setIsAdvancedFilterOpen((previous) => !previous)}>
+                  상세 필터{activeAdvancedFilterCount > 0 && <span>{activeAdvancedFilterCount}</span>}<i aria-hidden="true">{isAdvancedFilterOpen ? '−' : '+'}</i>
+                </button>
+              </div>
             </div>
+            {isAdvancedFilterOpen && <div className="inspection-advanced-filter-panel" id="advanced-inspection-filters">
+              <div className="inspection-advanced-filter-heading"><span>추가 조건</span>{activeAdvancedFilterCount > 0 && <button type="button" onClick={() => { setRobotConnectionFilter('all'); setTypeFilter('all'); setZoneFilter('all'); setPeriodFilter('all'); }}>초기화</button>}</div>
+              <div className="inspection-advanced-filter-grid">
+                <label>로봇 연결 <select value={robotConnectionFilter} aria-label="로봇 연결 필터" onChange={(event) => { setRobotConnectionFilter(event.target.value as typeof robotConnectionFilter); setDashboardFilter('all'); }}><option value="all">전체</option><option value="live">연결됨</option><option value="connecting">연결 중</option><option value="offline">오프라인</option></select></label>
+                <label>유형 <select value={typeFilter} aria-label="검사 유형 필터" onChange={(event) => setTypeFilter(event.target.value)}><option value="all">전체</option><option value="정기">정기</option><option value="긴급">긴급</option><option value="정밀">정밀</option></select></label>
+                <label>구역 <select value={zoneFilter} aria-label="구역 필터" onChange={(event) => setZoneFilter(event.target.value)}><option value="all">전체</option>{[...new Set(inspections.map((i) => i.location))].map((location) => <option key={location} value={location}>{location}</option>)}</select></label>
+                <label>기간 <select value={periodFilter} aria-label="검사 기간 필터" onChange={(event) => setPeriodFilter(event.target.value)}><option value="all">전체 기간</option><option value="today">오늘</option><option value="week">최근 7일</option></select></label>
+              </div>
+            </div>}
             <div className="inspection-table-scroll"><div className="inspection-table-head">
-              <span>검사 / 위치</span><span>검사일</span><span>검사 구간</span><span>담당자</span><span>로봇 ID</span><span>결함</span><span>검사 상태</span><span>로봇 연결</span><i />
+              <span className={`inspection-name-heading${isInspectionSelectionMode ? ' is-selectable' : ''}`}>{isInspectionSelectionMode && <label><input type="checkbox" aria-label="표시된 검사 전체 선택" checked={allVisibleInspectionsSelected} onChange={toggleVisibleInspections} /></label>}<span>검사 / 위치</span></span><span>검사일</span><span>검사 구간</span><span>담당자</span><span>로봇 ID</span><span>결함</span><span>검사 상태</span><span>로봇 연결</span><i />
             </div>
             <div className="inspection-table-body">
               {filteredInspections.map((inspection) => (
-                <button className="inspection-table-row" type="button" key={inspection.id} onClick={() => {
-                  updateInspectionUrl(inspection.id);
-                  setSelectedInspectionId(inspection.id);
-                  setSelectedDefectId(null);
-                  setIsInspectionListOpen(false);
-                }}>
-                  <span className="inspection-row-name"><strong>{inspection.name}<em className={`inspection-type-tag ${inspection.inspection_type === '긴급' ? 'urgent' : ''}`}>{inspection.inspection_type}</em></strong><small><DashboardIcon name="pin" />{inspection.location}</small></span>
+                <div className={`inspection-table-row${selectedInspectionIds.includes(inspection.id) ? ' is-selected' : ''}`} key={inspection.id}>
+                  <span className={`inspection-row-name${isInspectionSelectionMode ? ' is-selectable' : ''}`}>
+                    {isInspectionSelectionMode && <label className="inspection-row-select"><input type="checkbox" aria-label={`${inspection.name} 선택`} checked={selectedInspectionIds.includes(inspection.id)} onChange={() => toggleInspectionSelection(inspection.id)} /></label>}
+                    <button className="inspection-row-open" type="button" onClick={() => openInspection(inspection.id)}><strong>{inspection.name}<em className={`inspection-type-tag ${inspection.inspection_type === '긴급' ? 'urgent' : ''}`}>{inspection.inspection_type}</em></strong><small><DashboardIcon name="pin" />{inspection.location}</small></button>
+                  </span>
                   <span className="inspection-row-date">{inspection.date}</span>
-                  <span className="inspection-row-range">{inspection.start_position_m.toFixed(1)} ~ {inspection.end_position_m.toFixed(1)} m</span>
+                  <span className="inspection-row-range"><span>{inspection.start_position_m.toFixed(1)} ~ {inspection.end_position_m.toFixed(1)} m</span><InspectionRangeTrack inspection={inspection} events={eventsMap[inspection.id] ?? []} /></span>
                   <span className="inspection-row-assignee">{inspection.assignee}</span>
                   <span className="inspection-row-robot robot-id-cell">{inspection.robot_id}</span>
                   <span className="inspection-row-count inspection-defect-count"><strong>{eventsMap[inspection.id]?.length ?? 0}<small>개</small></strong><span className="mini-severity-counts">{Object.entries(countSeverities(eventsMap[inspection.id] ?? [])).filter(([, count]) => count > 0).map(([level, count]) => <i className={level} key={level}>{({ high: '높음', medium: '보통', low: '낮음' } as Record<string, string>)[level]} {count}</i>)}</span></span>
                   <span className={`inspection-stage-tag ${inspection.inspection_status}`}>{inspection.inspection_status === 'scheduled' ? '예정' : inspection.inspection_status === 'in_progress' ? '진행 중' : '완료'}</span>
                   {inspection.inspection_status === 'complete' ? <span className="inspection-connection-unused" aria-label="완료된 검사">—</span> : <span className={`connection-status ${inspection.stream_status}`}><i className="connection-status-dot" />{streamStatusLabel[inspection.stream_status]}</span>}
-                  <span className="inspection-list-chevron">›</span>
-                </button>
+                  <button className="inspection-list-chevron" type="button" aria-label={`${inspection.name} 검사 화면 열기`} onClick={() => openInspection(inspection.id)}>›</button>
+                </div>
               ))}
               {filteredInspections.length === 0 && (inspections.length === 0 ? <div className="inspection-empty-state"><strong>등록된 검사가 없습니다</strong><span>첫 검사를 등록해 보세요.</span><button type="button" className="main-add-button" onClick={() => setIsInspectionFormOpen(true)}>+ 새 검사 등록</button></div> : <div className="inspection-empty-state">검색 결과가 없습니다.</div>)}
             </div>
             </div>
           </section>
         </main>
+        {isDeleteConfirmOpen && <div className="inspection-delete-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsDeleteConfirmOpen(false); }}>
+          <section className="inspection-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="inspection-delete-title" aria-describedby="inspection-delete-description">
+            <span className="type-label">검사 목록 관리</span>
+            <h2 id="inspection-delete-title">선택한 검사 삭제</h2>
+            <p id="inspection-delete-description">선택한 {selectedInspectionIds.length}건의 검사와 연결된 결함 데이터를 이 탭의 목록에서 삭제합니다.</p>
+            <div className="inspection-delete-actions"><button type="button" className="inspection-delete-cancel" onClick={() => setIsDeleteConfirmOpen(false)}>취소</button><button type="button" className="inspection-delete-confirm" onClick={deleteSelectedInspections}>검사 삭제</button></div>
+          </section>
+        </div>}
         {isInspectionFormOpen && (
           <div className="inspection-form-backdrop" onMouseDown={(event) => {
             if (event.target === event.currentTarget) setIsInspectionFormOpen(false);
@@ -438,9 +550,11 @@ export default function App() {
               </header>
               <p className="inspection-form-description">관로와 담당 정보를 입력해 검사를 준비합니다.</p>
               <form onSubmit={handleCreateInspection}>
+                {/* 추가 정보가 열려도 등록 버튼은 고정하고 입력 영역만 스크롤합니다. */}
+                <div className="inspection-form-scroll">
                 <div className="inspection-form-grid">
-                  <label className="form-field form-field-wide">검사 이름 <b>*</b><input ref={firstFormInputRef} value={inspectionForm.name} onChange={(event) => { setIsInspectionNameEdited(true); setInspectionForm((previous) => ({ ...previous, name: event.target.value })); }} placeholder="위치를 입력하면 이름을 제안합니다" />{formErrors.name && <small className="field-error">{formErrors.name}</small>}</label>
-                  <label className="form-field">위치 <b>*</b><input value={inspectionForm.location} onChange={(event) => setInspectionForm((previous) => ({ ...previous, location: event.target.value, name: isInspectionNameEdited ? previous.name : `${event.target.value} ${previous.inspection_type}검사 01` }))} placeholder="예: A구역 하수관로" />{formErrors.location && <small className="field-error">{formErrors.location}</small>}</label>
+                  <label className="form-field form-field-wide"><span className="form-field-label">검사 이름 <b>*</b></span><input ref={firstFormInputRef} value={inspectionForm.name} onChange={(event) => { setIsInspectionNameEdited(true); setInspectionForm((previous) => ({ ...previous, name: event.target.value })); }} placeholder="위치를 입력하면 이름을 제안합니다" />{formErrors.name && <small className="field-error">{formErrors.name}</small>}</label>
+                  <label className="form-field"><span className="form-field-label">위치 <b>*</b></span><input value={inspectionForm.location} onChange={(event) => setInspectionForm((previous) => ({ ...previous, location: event.target.value, name: isInspectionNameEdited ? previous.name : `${event.target.value} ${previous.inspection_type}검사 01` }))} placeholder="예: A구역 하수관로" />{formErrors.location && <small className="field-error">{formErrors.location}</small>}</label>
                   <label className="form-field">검사일<input type="datetime-local" className="styled-date-input" value={inspectionForm.date} onChange={(event) => setInspectionForm((previous) => ({ ...previous, date: event.target.value }))} />{formErrors.date && <small className="field-error">{formErrors.date}</small>}</label>
                   <div className="form-field form-field-wide">
                     <span>검사 구간 (m) <b>*</b></span>
@@ -451,11 +565,12 @@ export default function App() {
                     </div>
                   </div>
                   <label className="form-field">담당자<input list="assignee-options" value={inspectionForm.assignee} onChange={(event) => setInspectionForm((previous) => ({ ...previous, assignee: event.target.value }))} placeholder="담당자 이름 또는 팀" /><datalist id="assignee-options"><option value="현장 점검팀" /><option value="김민서" /><option value="박지훈" /></datalist></label>
-                  <label className="form-field">로봇 ID <b>*</b><select value={inspectionForm.robot_id} onChange={(event) => setInspectionForm((previous) => ({ ...previous, robot_id: event.target.value }))}><option value="">로봇 선택</option><option value="CF-RB-01">CF-RB-01 · 연결 중</option><option value="CF-RB-02">CF-RB-02 · 오프라인</option><option value="CF-RB-03">CF-RB-03 · 연결 중</option><option value="CF-RB-04">CF-RB-04 · 연결됨</option></select>{inspectionForm.robot_id === 'CF-RB-02' && <small className="field-warning">선택한 로봇은 오프라인 상태입니다.</small>}{formErrors.robot_id && <small className="field-error">{formErrors.robot_id}</small>}</label>
+                  <label className="form-field"><span className="form-field-label">로봇 ID <b>*</b></span><select value={inspectionForm.robot_id} onChange={(event) => setInspectionForm((previous) => ({ ...previous, robot_id: event.target.value }))}><option value="">로봇 선택</option><option value="CF-RB-01">CF-RB-01 · 연결 중</option><option value="CF-RB-02">CF-RB-02 · 오프라인</option><option value="CF-RB-03">CF-RB-03 · 연결 중</option><option value="CF-RB-04">CF-RB-04 · 연결됨</option></select>{inspectionForm.robot_id === 'CF-RB-02' && <small className="field-warning">선택한 로봇은 오프라인 상태입니다.</small>}{formErrors.robot_id && <small className="field-error">{formErrors.robot_id}</small>}</label>
                 </div>
                 <button className="additional-fields-toggle" type="button" aria-expanded={showAdditionalFields} onClick={() => setShowAdditionalFields((value) => !value)}>추가 정보 <span>{showAdditionalFields ? '−' : '+'}</span></button>
                 {showAdditionalFields && <div className="inspection-form-grid additional-fields"><label className="form-field">검사 유형<select value={inspectionForm.inspection_type} onChange={(event) => setInspectionForm((previous) => ({ ...previous, inspection_type: event.target.value as Inspection['inspection_type'], name: isInspectionNameEdited ? previous.name : `${previous.location} ${event.target.value}검사 01` }))}><option>정기</option><option>긴급</option><option>정밀</option></select></label><label className="form-field">관 직경<select value={inspectionForm.diameter_mm} onChange={(event) => setInspectionForm((previous) => ({ ...previous, diameter_mm: event.target.value }))}><option value="600">600 mm</option><option value="800">800 mm</option><option value="1000">1,000 mm</option><option value="1200">1,200 mm</option></select></label><label className="form-field">관 재질<select value={inspectionForm.material} onChange={(event) => setInspectionForm((previous) => ({ ...previous, material: event.target.value }))}><option>콘크리트</option><option>철근 콘크리트</option><option>PVC</option><option>주철</option></select></label><label className="form-field form-field-wide">메모<textarea value={inspectionForm.memo} onChange={(event) => setInspectionForm((previous) => ({ ...previous, memo: event.target.value }))} placeholder="현장 특이사항" /></label></div>}
                 {inspectionFormError && <p className="inspection-form-error" role="alert">{inspectionFormError}</p>}
+                </div>
                 <footer className="inspection-form-actions">
                   <button className="inspection-form-cancel" type="button" onClick={() => setIsInspectionFormOpen(false)}>취소</button>
                   <button className="inspection-form-cancel" type="submit" value="save">등록만 하기</button>
@@ -473,7 +588,6 @@ export default function App() {
         {/* 검사 정보와 3D 뷰어를 배치하는 왼쪽 영역 */}
         <div className="left-stack">
           <div className="inspection-header-box">
-            <div className="type-label">검사</div>
             <div className="inspection-title-row">
               <h1>{currentInspection.name}</h1>
               <button className={`inspection-stage-tag ${currentInspection.inspection_status}`} type="button" title="검사 진행 상태 변경" aria-label="검사 진행 상태 변경" onClick={cycleInspectionStatus}>
@@ -550,23 +664,25 @@ export default function App() {
             <div className="side-panel-header">
               <span className="side-panel-title"><DashboardIcon name="chart" /> 검사 요약</span>
             </div>
-            {/* 핵심 수치 세 칸은 낮은 높이와 같은 글자 위계로 정리하고 심각도 분포는 아래에 넓게 둡니다. */}
-            <div className="stats-2x2-grid inspection-summary-grid">
-              <div className="stat-cell-box summary-primary-stat">
-                <div className="title">총 검사 구간</div>
-                <div className="val">{inspectionLengthM.toFixed(1)} m</div>
-              </div>
-              <div className="stat-cell-box summary-primary-stat">
-                <div className="title">총 결함 수</div>
-                <div className="val">{currentEvents.length}</div>
-              </div>
-              <div className="stat-cell-box summary-primary-stat">
-                <div className="title">결함 밀도</div>
-                <div className="val">{defectDensity}개/m</div>
+            {/* 핵심 수치는 한 줄의 공유 표면에 모으고, 심각도 분포는 아래 전체 폭으로 둡니다. */}
+            <div className="inspection-summary-grid">
+              <div className="inspection-summary-primary">
+                <div className="stat-cell-box summary-primary-stat">
+                  <div className="title">총 검사 구간</div>
+                  <div className="val">{inspectionLengthM.toFixed(1)}<small>m</small></div>
+                </div>
+                <div className="stat-cell-box summary-primary-stat">
+                  <div className="title">총 결함 수</div>
+                  <div className="val">{currentEvents.length}<small>건</small></div>
+                </div>
+                <div className="stat-cell-box summary-primary-stat">
+                  <div className="title">결함 밀도</div>
+                  <div className="val">{defectDensity}<small>개/m</small></div>
+                </div>
               </div>
               <div className="stat-cell-box severity-stat-cell">
                 <div className="title">심각도별 결함 수</div>
-                <div className="severity-total">{currentEvents.length}<small>건</small></div><div className="severity-stack"><i className="high" style={{ width: `${currentEvents.length ? severityCounts.high / currentEvents.length * 100 : 0}%` }} /><i className="medium" style={{ width: `${currentEvents.length ? severityCounts.medium / currentEvents.length * 100 : 0}%` }} /><i className="low" style={{ width: `${currentEvents.length ? severityCounts.low / currentEvents.length * 100 : 0}%` }} /></div><div className="severity-counts"><span className="high">● 높음 {severityCounts.high}</span><span className="medium">● 보통 {severityCounts.medium}</span><span className="low">● 낮음 {severityCounts.low}</span></div>
+                <div className="severity-stack"><i className="high" style={{ width: `${currentEvents.length ? severityCounts.high / currentEvents.length * 100 : 0}%` }} /><i className="medium" style={{ width: `${currentEvents.length ? severityCounts.medium / currentEvents.length * 100 : 0}%` }} /><i className="low" style={{ width: `${currentEvents.length ? severityCounts.low / currentEvents.length * 100 : 0}%` }} /></div><div className="severity-counts"><span className="high">높음 {severityCounts.high}</span><span className="medium">보통 {severityCounts.medium}</span><span className="low">낮음 {severityCounts.low}</span></div>
               </div>
             </div>
           </div>
@@ -576,6 +692,7 @@ export default function App() {
               <span className="side-panel-title"><DashboardIcon name="warning" /> 주요 결함</span>
               <span className="count-pill">{currentEvents.length}</span>
             </div>
+            {/* 샘플에 원본 프레임이 없으므로 대체 이미지를 그리지 않고 검사 수치만 표시합니다. */}
             <div className="defect-cards-list">
               {[...currentEvents].sort((a, b) => (b.detections[0]?.score ?? 0) - (a.detections[0]?.score ?? 0)).map((evt) => {
                 const det = evt.detections[0];
@@ -585,11 +702,10 @@ export default function App() {
 
                 return (
                   <div key={evt.event_id} role="button" tabIndex={0} aria-pressed={selected} className={`defect-row-item${selected ? ' is-selected' : ''}`} onClick={() => setSelectedDefectId(evt.event_id)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setSelectedDefectId(evt.event_id); } }}>
-                    <div className={`defect-thumbnail ${severity.level}`} aria-hidden="true"><span /></div>
+                    <span className={`defect-severity-mark ${severity.level}`} aria-hidden="true" />
                     <div className="defect-meta-col">
                       <h4>{localizeDefectName(det.class_id)}</h4>
-                      <p>위치 {evt.observed_position_m?.toFixed(2) ?? '알 수 없음'} m · {evt.clock}시 방향</p>
-                      <p>길이 {evt.size?.length_mm ?? 42} mm · 폭 {evt.size?.width_mm ?? 18} mm</p>
+                      <p>위치 {evt.observed_position_m?.toFixed(2) ?? '알 수 없음'} m · {evt.clock}시 · {evt.size?.length_mm != null && evt.size?.width_mm != null ? `${evt.size.length_mm} × ${evt.size.width_mm} mm` : '크기 미기록'}</p>
                       <small>AI 신뢰도 {(det.score * 100).toFixed(0)}%</small>
                       {selected && <button className="defect-detail-button" type="button" aria-label={`${localizeDefectName(det.class_id)} 상세 검토`} onClick={(event) => { event.stopPropagation(); setActiveEvent(evt); setActiveReviewNote(evt.review.note); }}>상세 검토</button>}
                     </div>
@@ -604,7 +720,7 @@ export default function App() {
         </div>
       </div>
 
-      {activeEvent && <div className="defect-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveEvent(null); }}><aside className="defect-drawer" role="dialog" aria-modal="true" aria-labelledby="defect-drawer-title"><header><div><span className="type-label">결함 상세 검토</span><h2 id="defect-drawer-title">프레임 #{activeEvent.frame_id}</h2></div><button type="button" title="닫기" aria-label="결함 상세 패널 닫기" onClick={() => setActiveEvent(null)}>×</button></header><div className="drawer-defect-image"><div className="defect-highlight-box" /></div><dl><div><dt>탐지 유형</dt><dd>{localizeDefectName(activeEvent.detections[0]?.class_id ?? '')}</dd></div><div><dt>위치</dt><dd>{activeEvent.observed_position_m?.toFixed(2) ?? '—'} m · {activeEvent.clock}시 방향</dd></div><div><dt>크기</dt><dd>길이 {activeEvent.size?.length_mm ?? 42} mm · 폭 {activeEvent.size?.width_mm ?? 18} mm</dd></div><div><dt>AI 신뢰도</dt><dd>{((activeEvent.detections[0]?.score ?? 0) * 100).toFixed(0)}%</dd></div><div><dt>심각도</dt><dd>{getSeverity(activeEvent.detections[0]?.score ?? 0).label}</dd></div></dl><label className="drawer-memo">작업자 메모<textarea value={activeReviewNote} onChange={(event) => setActiveReviewNote(event.target.value)} placeholder="검토 메모를 입력하세요" /></label><div className="drawer-status-actions">{(['확인됨', '오탐', '보수 필요', '보수 완료'] as const).map((status) => <button type="button" key={status} className={selectedReviewStatus[activeEvent.event_id] === status ? 'active' : ''} onClick={() => { setSelectedReviewStatus((previous) => ({ ...previous, [activeEvent.event_id]: status })); void handleReview(activeEvent.event_id, status === '오탐' ? 'rejected' : 'confirmed', activeReviewNote, status); }}>{status}</button>)}</div></aside></div>}
+      {activeEvent && <div className="defect-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveEvent(null); }}><aside className="defect-drawer" role="dialog" aria-modal="true" aria-labelledby="defect-drawer-title"><header><div><span className="type-label">결함 상세 검토</span><h2 id="defect-drawer-title">프레임 #{activeEvent.frame_id}</h2></div><button type="button" title="닫기" aria-label="결함 상세 패널 닫기" onClick={() => setActiveEvent(null)}>×</button></header><div className="drawer-defect-image" role="img" aria-label="원본 프레임 이미지 없음"><span>원본 프레임이 없습니다</span></div><dl><div><dt>탐지 유형</dt><dd>{localizeDefectName(activeEvent.detections[0]?.class_id ?? '')}</dd></div><div><dt>위치</dt><dd>{activeEvent.observed_position_m?.toFixed(2) ?? '—'} m · {activeEvent.clock}시 방향</dd></div><div><dt>크기</dt><dd>{activeEvent.size?.length_mm != null && activeEvent.size?.width_mm != null ? `길이 ${activeEvent.size.length_mm} mm · 폭 ${activeEvent.size.width_mm} mm` : '크기 미기록'}</dd></div><div><dt>AI 신뢰도</dt><dd>{((activeEvent.detections[0]?.score ?? 0) * 100).toFixed(0)}%</dd></div><div><dt>심각도</dt><dd>{getSeverity(activeEvent.detections[0]?.score ?? 0).label}</dd></div></dl><label className="drawer-memo">작업자 메모<textarea value={activeReviewNote} onChange={(event) => setActiveReviewNote(event.target.value)} placeholder="검토 메모를 입력하세요" /></label><div className="drawer-status-actions">{(['확인됨', '오탐', '보수 필요', '보수 완료'] as const).map((status) => <button type="button" key={status} className={selectedReviewStatus[activeEvent.event_id] === status ? 'active' : ''} onClick={() => { setSelectedReviewStatus((previous) => ({ ...previous, [activeEvent.event_id]: status })); void handleReview(activeEvent.event_id, status === '오탐' ? 'rejected' : 'confirmed', activeReviewNote, status); }}>{status}</button>)}</div></aside></div>}
 
       {expandedView && (
         <div className="expanded-view-backdrop" onMouseDown={(event) => {

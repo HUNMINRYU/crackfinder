@@ -1,5 +1,6 @@
 :root {
-  --bg-main: #f4f5f7;
+  /* 관로 점검 장비의 청회색 톤을 대시보드 바탕에 반영합니다. */
+  --bg-main: #f2f4f7;
   --bg-surface: #ffffff;
   --text-primary: #191f28;
   --text-secondary: #5f6b76;
@@ -2486,10 +2487,13 @@ button.btn-black:hover {
 .inspection-table-row > :nth-child(7),
 .inspection-table-row > :nth-child(8) { justify-self: center; }
 .right-sidebar .stats-2x2-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
-.right-sidebar .inspection-summary-grid { gap: 8px; align-items: stretch; }
-.right-sidebar .inspection-summary-grid .summary-primary-stat { display: flex; min-height: 70px; flex-direction: column; justify-content: center; gap: 7px; padding: 10px 9px; }
-.right-sidebar .inspection-summary-grid .summary-primary-stat .title { margin: 0; font-size: 11px; line-height: 1.25; }
-.right-sidebar .inspection-summary-grid .summary-primary-stat .val { font-size: 18px; line-height: 1.1; letter-spacing: -.02em; }
+.right-sidebar .inspection-summary-grid { display: flex; flex-direction: column; gap: 8px; }
+.right-sidebar .inspection-summary-primary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); overflow: hidden; border: 1px solid var(--border-line); border-radius: 10px; background: var(--bg-surface); }
+.right-sidebar .inspection-summary-primary .summary-primary-stat { display: flex; min-width: 0; min-height: 72px; flex-direction: column; justify-content: center; gap: 7px; padding: 10px 9px; border: 0; border-radius: 0; background: transparent; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat + .summary-primary-stat { border-left: 1px solid var(--border-line); }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .title { margin: 0; font-size: 11px; line-height: 1.25; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .val { font-size: 20px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .val small { margin-left: 3px; color: #59636e; font-size: 11px; font-weight: 550; letter-spacing: 0; }
 .right-sidebar .stat-cell-box { padding: 12px 10px; min-width: 0; }
 .right-sidebar .stat-cell-box .val { font-size: 19px; white-space: nowrap; }
 .right-sidebar .severity-stat-cell { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
@@ -2513,8 +2517,8 @@ button.btn-black:hover {
 .three-defect-tooltip span { font-size: 12px; font-weight: 400; }
 .three-defect-tooltip.is-selected { position: relative; border-width: 2px; padding: 10px 12px; pointer-events: auto; }
 .three-defect-tooltip.is-selected strong { font-size: 14px; }
-/* 3D 라벨은 작은 설명 상자로 표시하고 닫기 버튼은 테두리 없이 가볍게 둡니다. */
-.three-defect-callout.is-selected { min-width: 0; gap: 2px; padding: 6px 24px 6px 9px; border-width: 1px; border-radius: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
+/* 3D 결함 라벨은 이름·거리·방향을 한 줄에 두고, 닫기 버튼 공간만 오른쪽에 남깁니다. */
+.three-defect-callout.is-selected { width: max-content; min-width: 0; align-items: baseline; flex-direction: row; gap: 5px; padding: 5px 22px 5px 8px; border-width: 1px; border-radius: 5px; text-align: left; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 .three-defect-callout.is-selected strong { font-size: 12px; }
 .three-defect-callout span { font-size: 11px; }
 .three-defect-tooltip-close { position: absolute; top: 3px; right: 3px; display: grid; width: 18px; height: 18px; place-items: center; padding: 0; border: 0; color: #b9c4cb; background: transparent; font-family: inherit; font-size: 15px; font-weight: 500; line-height: 1; cursor: pointer; }
@@ -2551,3 +2555,531 @@ button.btn-black:hover {
 .viewer-robot-marker { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(121,199,232,.72); border-radius: 8px; color: #eaf7fc; background: rgba(18,29,35,.94); box-shadow: 0 4px 14px rgba(0,0,0,.34); white-space: nowrap; font-family: inherit; font-size: 11px; font-weight: 650; line-height: 1.2; pointer-events: none; }
 .viewer-robot-marker svg { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: #79c7e8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 700px) { .viewer-robot-marker { gap: 5px; padding: 5px 7px; font-size: 10px; } .viewer-robot-marker svg { width: 20px; height: 20px; } }
+
+/* 대시보드는 관로 검사 데이터를 먼저 읽도록 중립적인 바탕과 공유 요약 면을 사용합니다. */
+.app-container:has(.main-dashboard) {
+  max-width: 1272px;
+  padding: 24px 32px 48px;
+}
+
+.app-container:has(.main-dashboard) .inspection-nav { margin-bottom: 24px; }
+.app-container:has(.main-dashboard) .brand-logo { font-size: 22px; font-weight: 700; letter-spacing: -.045em; }
+.app-container:has(.main-dashboard) .main-dashboard { gap: 20px; }
+.app-container:has(.main-dashboard) .main-dashboard-heading { padding: 4px 2px 0; }
+.app-container:has(.main-dashboard) .main-dashboard-heading .type-label { color: #58636d; font-size: 12px; }
+.app-container:has(.main-dashboard) .main-dashboard-heading h1 { margin-top: 5px; font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.app-container:has(.main-dashboard) .main-dashboard-heading p { margin-top: 5px; color: #515d67; font-size: 14px; }
+
+/* 세 지표는 카드 세 장 대신 하나의 현황 띠로 묶고, 상태별 색은 데이터에만 남깁니다. */
+.app-container:has(.main-dashboard) .home-summary-grid {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.app-container:has(.main-dashboard) .home-summary-card {
+  min-height: 96px;
+  gap: 6px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-left: 1px solid #e9edef; }
+.app-container:has(.main-dashboard) .home-summary-card:hover { transform: none; border-color: #e9edef; background: #fafbfc; box-shadow: none; }
+.app-container:has(.main-dashboard) .home-summary-card > span { color: #4d5963; font-size: 12px; font-weight: 500; }
+.app-container:has(.main-dashboard) .home-summary-card strong { font-size: 25px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.app-container:has(.main-dashboard) .home-summary-card strong small { font-size: 12px; font-weight: 400; }
+.app-container:has(.main-dashboard) .summary-subtext { color: #58636d; font-size: 12px; font-weight: 400; }
+
+/* 표의 경계와 간격만 남겨 데이터 행이 주인공이 되도록 합니다. */
+.app-container:has(.main-dashboard) .main-inspection-panel {
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.app-container:has(.main-dashboard) .main-inspection-toolbar { min-height: 68px; padding: 14px 18px; }
+.app-container:has(.main-dashboard) .main-inspection-toolbar h2 { font-size: 16px; font-weight: 600; }
+.app-container:has(.main-dashboard) .main-inspection-toolbar > div > span { color: #58636d; font-size: 12px; }
+.app-container:has(.main-dashboard) .inspection-search-field { min-height: 36px; border-radius: 6px; }
+.app-container:has(.main-dashboard) .inspection-search-field:focus-within { border-color: #7b9db5; box-shadow: 0 0 0 2px rgba(48, 111, 153, .12); }
+.app-container:has(.main-dashboard) .inspection-list-tools { gap: 10px; padding: 10px 18px; border-top-color: #eef1f2; }
+.app-container:has(.main-dashboard) .filter-chips button { min-height: 32px; border-radius: 6px; }
+.app-container:has(.main-dashboard) .filter-chips button.active { border-color: #cbd3d8; color: #182129; background: #eef1f3; }
+.app-container:has(.main-dashboard) .inspection-sort-tools label { color: #4d5963; font-size: 12px; }
+.app-container:has(.main-dashboard) .inspection-sort-tools select { border-radius: 6px; }
+.app-container:has(.main-dashboard) .inspection-table-head {
+  min-height: 38px;
+  border-top: 0;
+  border-bottom-color: #e9edef;
+  background: #fff;
+  color: #535f68;
+  font-size: 12px;
+  font-weight: 500;
+}
+.app-container:has(.main-dashboard) .inspection-table-row { min-height: 82px; color: #182129; }
+.app-container:has(.main-dashboard) .inspection-table-row:hover { background: #f7f9fa; }
+.app-container:has(.main-dashboard) .inspection-table-row:focus-visible { position: relative; z-index: 1; outline: 2px solid #306f99; outline-offset: -2px; }
+.app-container:has(.main-dashboard) .inspection-row-name strong { color: #151c22; font-weight: 600; }
+.app-container:has(.main-dashboard) .inspection-row-name small,
+.app-container:has(.main-dashboard) .inspection-row-date { color: #4f5b65; }
+.app-container:has(.main-dashboard) .inspection-type-tag { border-radius: 4px; color: #3f4b55; background: #edf0f2; font-weight: 500; }
+.app-container:has(.main-dashboard) .inspection-type-tag.urgent { color: #8d2724; background: #faecea; }
+.app-container:has(.main-dashboard) .mini-severity-counts { gap: 4px; font-size: 10px !important; }
+.app-container:has(.main-dashboard) .mini-severity-counts i { padding: 1px 4px; border-radius: 3px; font-size: 10px; }
+.app-container:has(.main-dashboard) .inspection-stage-tag { border-radius: 4px; font-size: 11px; font-weight: 500; }
+
+/* 관로 길이를 축으로 삼아 실제 결함과 주행 지점을 한눈에 비교합니다. */
+.app-container:has(.main-dashboard) .inspection-row-range { display: flex; flex-direction: column; gap: 9px; color: #3d4851; font-variant-numeric: tabular-nums; }
+.inspection-range-track { position: relative; display: block; height: 3px; overflow: visible; background: #e4e9ec; }
+.inspection-range-progress { position: absolute; inset: 0 auto 0 0; background: #306f99; }
+.inspection-range-defect { position: absolute; top: 50%; width: 7px; height: 7px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; }
+.inspection-range-defect.high { background: #c83c3c; }
+.inspection-range-defect.medium { background: #a96514; }
+.inspection-range-defect.low { background: #557b62; }
+.inspection-range-robot { position: absolute; top: 50%; width: 2px; height: 11px; transform: translate(-50%, -50%); background: #1d5fbf; }
+
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) { padding: 18px 18px 32px; }
+  .app-container:has(.main-dashboard) .home-summary-grid { grid-template-columns: 1fr; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 74px; padding: 11px 15px; }
+  .app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-top: 1px solid #e9edef; border-left: 0; }
+  .app-container:has(.main-dashboard) .inspection-list-tools { padding: 10px 14px; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools label { flex: 0 0 auto; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools select { width: auto; min-width: 96px; }
+  .app-container:has(.main-dashboard) .inspection-row-range { align-items: flex-start; }
+  .inspection-range-track { width: min(100%, 180px); }
+}
+
+/* 검사 등록은 입력 순서가 또렷한 작업 창으로 정리하고, 흐린 배경 효과는 제거합니다. */
+.inspection-form-backdrop {
+  padding: 24px;
+  background: rgba(17, 21, 24, .5);
+  backdrop-filter: none;
+}
+.inspection-form-modal {
+  width: min(100%, 760px);
+  max-height: calc(100vh - 48px);
+  max-height: min(calc(100dvh - 48px), 880px);
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  overflow: hidden;
+  border-color: #dfe4e7;
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .16);
+}
+.inspection-form-modal form { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.inspection-form-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.inspection-form-header { align-items: center; padding-bottom: 0; border: 0; }
+.inspection-form-header h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.025em; }
+.inspection-form-header .review-modal-close { width: 36px; height: 36px; border-radius: 6px; }
+.inspection-form-description { margin: 8px 0 22px; color: #515d67; font-size: 14px; }
+.inspection-form-grid { gap: 18px 20px; }
+.form-field { gap: 8px; color: #303a43; font-size: 13px; font-weight: 500; }
+.form-field-label { display: inline-flex; align-items: baseline; gap: 2px; }
+.form-field > input,
+.inspection-range-inputs input,
+.inspection-form-modal select,
+.inspection-form-modal textarea {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-color: #d1d8dd;
+  border-radius: 6px;
+  color: #151c22;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.inspection-form-modal textarea { min-height: 84px; resize: vertical; }
+.form-field > input::placeholder,
+.inspection-form-modal textarea::placeholder { color: #65717b; }
+.form-field > input:focus,
+.inspection-range-inputs input:focus,
+.inspection-form-modal select:focus,
+.inspection-form-modal textarea:focus {
+  border-color: #306f99;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(48, 111, 153, .14);
+}
+.form-field b { margin: 0; font-size: 13px; }
+.inspection-range-inputs { gap: 12px; }
+.inspection-range-inputs label { gap: 6px; }
+.inspection-range-inputs small { color: #58636d; font-size: 12px; font-weight: 400; }
+.unit-input i { right: 12px; color: #515d67; font-size: 13px; font-weight: 500; }
+.field-error,
+.field-warning { margin-top: 1px; font-size: 12px !important; font-weight: 500 !important; }
+.additional-fields-toggle {
+  margin-top: 12px;
+  padding: 14px 0;
+  border-top-color: #e7ebee;
+  color: #303a43;
+  font-size: 13px;
+  font-weight: 550;
+}
+.additional-fields-toggle span { color: #515d67; font-size: 18px; }
+.additional-fields { padding: 4px 0 8px; }
+.inspection-form-actions { align-items: center; gap: 8px; margin-top: 20px; padding-top: 16px; }
+.inspection-form-actions { flex: 0 0 auto; background: #fff; }
+.inspection-form-actions .inspection-form-cancel,
+.inspection-form-actions .main-add-button { min-height: 40px; border-radius: 6px; font-size: 13px; }
+.inspection-form-actions .inspection-form-cancel:first-child { border-color: transparent; background: transparent; }
+.inspection-form-actions .inspection-form-cancel:first-child:hover { background: #f2f4f6; }
+.inspection-form-actions .main-add-button { padding: 0 16px; }
+
+@media (max-width: 700px) {
+  .inspection-form-backdrop { align-items: flex-end; padding: 8px; }
+  .inspection-form-modal {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 20px 16px 16px;
+    border-radius: 8px;
+  }
+  .inspection-form-description { margin-bottom: 20px; }
+  .inspection-form-grid { grid-template-columns: 1fr; gap: 16px; }
+  .form-field-wide { grid-column: auto; }
+  .inspection-range-inputs { gap: 8px; }
+  .inspection-form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .inspection-form-actions .main-add-button { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* 상세 화면은 3D 관로와 우측의 카메라·요약·결함을 한 작업면으로 묶습니다. */
+.app-container:has(.dashboard-main-grid) {
+  max-width: 1440px;
+  padding: 22px 32px 40px;
+}
+.app-container:has(.dashboard-main-grid) .inspection-nav { margin-bottom: 18px; }
+.app-container:has(.dashboard-main-grid) .dashboard-main-grid {
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.app-container:has(.dashboard-main-grid) .left-stack { gap: 12px; }
+.app-container:has(.dashboard-main-grid) .inspection-header-box,
+.app-container:has(.dashboard-main-grid) .viewer-card-modern {
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.app-container:has(.dashboard-main-grid) .inspection-header-box { padding: 16px 18px; }
+.app-container:has(.dashboard-main-grid) .inspection-header-box h1 { font-size: 27px; font-weight: 600; letter-spacing: -.03em; }
+.app-container:has(.dashboard-main-grid) .inspection-title-row { gap: 12px; margin-bottom: 12px; }
+.app-container:has(.dashboard-main-grid) .inspection-title-row > .inspection-stage-tag { min-height: 26px; border-radius: 4px; font-size: 11px; }
+.app-container:has(.dashboard-main-grid) .inspection-header-box .meta-info-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f2;
+}
+.app-container:has(.dashboard-main-grid) .meta-info-row .meta-group { gap: 7px; }
+.app-container:has(.dashboard-main-grid) .meta-info-row .dashboard-icon { width: 16px; height: 16px; flex-basis: 16px; color: #616c75; }
+.app-container:has(.dashboard-main-grid) .meta-info-row .meta-text-col .title { font-size: 11px; font-weight: 400; }
+.app-container:has(.dashboard-main-grid) .meta-info-row .meta-text-col .value { color: #20282f; font-size: 12px; font-weight: 500; }
+.app-container:has(.dashboard-main-grid) .viewer-card-modern { overflow: hidden; }
+.app-container:has(.dashboard-main-grid) .viewer-card-modern .card-top-bar { min-height: 48px; padding: 8px 16px; border-bottom-color: #e9edef; font-size: 14px; font-weight: 500; }
+.app-container:has(.dashboard-main-grid) .viewer-title .dashboard-icon { width: 18px; height: 18px; flex-basis: 18px; }
+.app-container:has(.dashboard-main-grid) .viewer-card-modern .card-top-bar .view-action-button { min-height: 32px; border-radius: 6px; font-size: 12px; }
+.app-container:has(.dashboard-main-grid) .viewer-viewport { height: 480px; }
+
+/* 세 정보를 반복 카드로 쪼개지 않고 한 테두리 안의 구획으로 읽게 합니다. */
+.app-container:has(.dashboard-main-grid) .right-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid #edf0f2;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+.app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:last-child { border-bottom: 0; }
+.app-container:has(.dashboard-main-grid) .side-panel-header { margin-bottom: 10px; font-size: 14px; }
+.app-container:has(.dashboard-main-grid) .side-panel-title { gap: 8px; }
+.app-container:has(.dashboard-main-grid) .side-panel-title .dashboard-icon { width: 17px; height: 17px; flex-basis: 17px; color: #58636d; }
+.app-container:has(.dashboard-main-grid) .side-panel-header .connection-status { min-height: 25px; font-size: 11px; }
+.app-container:has(.dashboard-main-grid) .camera-screen { height: 154px; border-radius: 6px; }
+
+/* 요약 패널의 숫자와 심각도 분포는 중복 없이 각각 한 번씩 보여줍니다. */
+.app-container:has(.dashboard-main-grid) .inspection-summary-grid { gap: 8px; }
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary { border-color: #e4e8eb; border-radius: 6px; }
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary .summary-primary-stat { min-height: 58px; gap: 4px; padding: 8px; }
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary .summary-primary-stat .title { color: #58636d; font-size: 11px; font-weight: 400; }
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary .summary-primary-stat .val { font-size: 19px; font-weight: 500; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell { min-height: 0; gap: 7px; padding: 0; border: 0; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .title { margin: 0; color: #58636d; font-size: 12px; font-weight: 400; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .severity-stack { height: 5px; border-radius: 2px; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .severity-counts { gap: 8px; font-size: 11px; font-weight: 500; }
+
+/* 결함은 실제 위치·크기·신뢰도를 나란히 읽는 행으로 보여 주고 목업 썸네일은 없앱니다. */
+.app-container:has(.dashboard-main-grid) .defects-panel-card { max-height: none; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .side-panel-header { margin-bottom: 6px; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-cards-list { max-height: 246px; gap: 0; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item {
+  min-height: 58px;
+  gap: 9px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid #eef1f2;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item:last-child { border-bottom: 0; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item:hover { background: #f8fafb; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item.is-selected { background: #f2f5f7; box-shadow: inset 2px 0 #306f99; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item:focus-visible { outline: 2px solid #306f99; outline-offset: -2px; }
+.defect-severity-mark { width: 3px; min-height: 34px; flex: 0 0 3px; border-radius: 2px; background: #8b9298; }
+.defect-severity-mark.high { background: #c83c3c; }
+.defect-severity-mark.medium { background: #a96514; }
+.defect-severity-mark.low { background: #557b62; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col h4 { color: #182129; font-size: 13px; font-weight: 600; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col p,
+.app-container:has(.dashboard-main-grid) .defect-meta-col > small { color: #58636d; font-size: 11px; line-height: 1.4; }
+.app-container:has(.dashboard-main-grid) .defect-status-col { gap: 4px; }
+.app-container:has(.dashboard-main-grid) .risk-tag { padding: 3px 7px; font-size: 11px; }
+.app-container:has(.dashboard-main-grid) .defect-review-status { font-size: 10px; }
+.app-container:has(.dashboard-main-grid) .defect-detail-button { min-height: 28px; margin-top: 3px; border-radius: 4px; }
+.app-container:has(.dashboard-main-grid) .defects-empty-state { padding: 16px 4px; text-align: left; }
+
+/* 이미지가 없는 상세 검토에서는 중립 문구만 두어 결함 프레임을 꾸며내지 않습니다. */
+.app-container:has(.dashboard-main-grid) .drawer-defect-image {
+  display: grid;
+  height: 144px;
+  min-height: 144px;
+  margin: 14px 0;
+  place-items: center;
+  border-color: #2d353a;
+  border-radius: 6px;
+  background: #171e22;
+  color: #b5c0c6;
+  font-size: 13px;
+}
+
+@media (max-width: 1050px) {
+  .app-container:has(.dashboard-main-grid) .dashboard-main-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+  .app-container:has(.dashboard-main-grid) .inspection-header-box .meta-info-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .app-container:has(.dashboard-main-grid) .dashboard-main-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar { display: flex; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:last-child { grid-column: auto; }
+  .app-container:has(.dashboard-main-grid) .viewer-viewport { height: 440px; }
+}
+@media (max-width: 700px) {
+  .app-container:has(.dashboard-main-grid) { padding: 14px 14px 24px; }
+  .app-container:has(.dashboard-main-grid) .inspection-header-box { padding: 16px; }
+  .app-container:has(.dashboard-main-grid) .inspection-header-box h1 { font-size: 23px; }
+  .app-container:has(.dashboard-main-grid) .inspection-title-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .app-container:has(.dashboard-main-grid) .inspection-header-box .meta-info-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+  .app-container:has(.dashboard-main-grid) .viewer-viewport { height: 360px; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card { padding: 13px 14px; }
+  .app-container:has(.dashboard-main-grid) .camera-screen { height: 148px; }
+  .app-container:has(.dashboard-main-grid) .defect-row-item { gap: 7px; }
+}
+
+/* 큰 화면에서는 관로 뷰어와 정보 패널의 높이를 맞춰 하단의 빈 띠를 줄입니다. */
+@media (min-width: 901px) {
+  .app-container:has(.dashboard-main-grid) .viewer-viewport {
+    height: clamp(480px, 62vh, 560px);
+    height: clamp(480px, 62svh, 560px);
+  }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card { padding-top: 20px; padding-bottom: 20px; }
+  .app-container:has(.dashboard-main-grid) .camera-screen { height: 168px; }
+  .app-container:has(.dashboard-main-grid) .inspection-summary-grid { gap: 10px; }
+  .app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item { padding-top: 12px; padding-bottom: 12px; }
+}
+
+/* 좁은 요약 칸에서도 제목과 값의 시작선을 맞추고, 선택된 결함은 차분한 배경으로 표시합니다. */
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary .summary-primary-stat {
+  align-items: flex-start;
+  padding-right: 10px;
+  padding-left: 10px;
+}
+.app-container:has(.dashboard-main-grid) .inspection-summary-primary .summary-primary-stat .title {
+  min-height: 1.35em;
+  line-height: 1.35;
+}
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item.is-selected {
+  background: #f8fafb;
+  box-shadow: inset 2px 0 #71808c;
+}
+
+/* 목록의 체크 선택과 상세 열기 동작을 분리해 여러 검사를 안전하게 관리합니다. */
+.inspection-filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.inspection-selection-controls { display: inline-flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid #e2e6e9; }
+.inspection-selection-toggle { min-height: 30px; margin-left: 3px; padding: 0 9px; border: 1px solid #d6dde2; border-radius: 5px; color: #59636e; background: #fff; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; }
+.inspection-selection-toggle:hover,
+.inspection-selection-toggle.active { border-color: #aebbc4; color: #24323b; background: #f2f5f6; }
+.inspection-selection-actions { display: inline-flex; align-items: center; gap: 7px; }
+.inspection-selection-actions small { color: #59636e; font-size: 11px; white-space: nowrap; }
+.inspection-delete-button { min-height: 30px; padding: 0 10px; border: 1px solid #e4c7c5; border-radius: 5px; color: #9d302b; background: #fff; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.inspection-delete-button:hover:not(:disabled) { border-color: #c9827e; background: #fff7f6; }
+.inspection-delete-button:disabled { border-color: #e2e5e8; color: #9aa3aa; background: #f7f8f9; cursor: not-allowed; }
+.inspection-name-heading { display: flex; align-items: center; gap: 10px; }
+.inspection-name-heading.is-selectable { gap: 10px; }
+.inspection-name-heading label,
+.inspection-row-select { display: inline-flex; flex: 0 0 16px; align-items: center; justify-content: center; cursor: pointer; }
+.inspection-name-heading input,
+.inspection-row-select input { width: 15px; height: 15px; margin: 0; accent-color: #315f89; cursor: pointer; }
+.inspection-table-row { cursor: default; }
+.inspection-table-row.is-selected { background: #f5f8fa; }
+.inspection-table-row:hover { background: #f7f9fa; }
+.inspection-table-row .inspection-row-name.is-selectable { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; }
+.inspection-row-open { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.inspection-row-open:hover strong { color: #315f89; }
+.inspection-row-open:focus-visible { border-radius: 3px; outline: 2px solid #7b9db5; outline-offset: 3px; }
+.inspection-delete-backdrop { position: fixed; z-index: 1250; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(17, 21, 24, .42); }
+.inspection-delete-dialog { width: min(100%, 410px); padding: 24px; border: 1px solid #dfe4e7; border-radius: 10px; background: #fff; box-shadow: 0 18px 50px rgba(20, 29, 34, .2); }
+.inspection-delete-dialog .type-label { color: #64717a; font-size: 11px; }
+.inspection-delete-dialog h2 { margin: 7px 0 8px; color: #182129; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.inspection-delete-dialog p { margin: 0; color: #59636e; font-size: 13px; line-height: 1.6; }
+.inspection-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.inspection-delete-actions button { min-height: 38px; padding: 0 13px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.inspection-delete-cancel { border: 1px solid #d5dbe1; color: #46515b; background: #fff; }
+.inspection-delete-confirm { border: 1px solid #a83d38; color: #fff; background: #a83d38; }
+.inspection-delete-confirm:hover { border-color: #8f302c; background: #8f302c; }
+@media (max-width: 520px) {
+  .inspection-selection-controls { padding-left: 9px; }
+  .inspection-delete-dialog { padding: 20px; }
+  .inspection-delete-actions button { flex: 1; }
+}
+
+/* 보조 조건은 접어서 기본 조작줄을 가볍게 하고, 적용 중인 조건 수는 토글에 남깁니다. */
+.inspection-list-quick-tools { display: flex; align-items: center; gap: 9px; }
+.inspection-sort-control { display: flex; align-items: center; gap: 6px; color: #4d5963; font-size: 11px; white-space: nowrap; }
+/* 기본 메뉴 폭을 유지하고 화살표 자리와 글자 크기를 다듬어 선택 문구가 겹치지 않게 합니다. */
+.inspection-sort-control select { height: 36px; padding: 0 24px 0 8px; appearance: none; border: 1px solid #d9dfe4; border-radius: 6px; color: #34404a; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6' fill='none'%3E%3Cpath d='m1 1 3 3 3-3' stroke='%2359656e' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 15px center; font-family: inherit; font-size: 10px; }
+.advanced-filter-toggle { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid #d9dfe4; border-radius: 6px; color: #59636e; background: #fff; font: inherit; font-size: 11px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.advanced-filter-toggle:hover,
+.advanced-filter-toggle.active { border-color: #aab8c1; background: #f7f9fa; }
+.advanced-filter-toggle > span { display: inline-grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border-radius: 9px; color: #264a63; background: #e5edf2; font-size: 10px; font-variant-numeric: tabular-nums; }
+.advanced-filter-toggle > i { color: #66727b; font-size: 14px; font-style: normal; line-height: 1; }
+.inspection-advanced-filter-panel { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid #edf0f2; border-bottom: 1px solid #edf0f2; background: #fafbfc; }
+.inspection-advanced-filter-heading { display: flex; align-items: center; justify-content: space-between; color: #59636e; font-size: 11px; font-weight: 600; }
+.inspection-advanced-filter-heading button { padding: 2px 0; border: 0; color: #536d7d; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.inspection-advanced-filter-heading button:hover { color: #243d4c; text-decoration: underline; }
+.inspection-advanced-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 10px; }
+.inspection-advanced-filter-grid label { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #59636e; font-size: 11px; }
+.inspection-advanced-filter-grid select { width: 100%; min-width: 0; height: 36px; padding: 0 28px 0 10px; border: 1px solid #d9dfe4; border-radius: 6px; color: #34404a; background-color: #fff; font-family: inherit; font-size: 12px; }
+.inspection-advanced-filter-grid select:focus-visible,
+.inspection-sort-control select:focus-visible { outline: 2px solid #7898ad; outline-offset: 2px; }
+
+/* 상태·유형 배지는 작은 글자에서도 명도 대비가 선명하도록 텍스트와 바탕을 조정합니다. */
+.inspection-type-tag { color: #34404a; background: #e4e9ed; }
+.inspection-type-tag.urgent { color: #8f1d1d; background: #f8e4e1; }
+.inspection-stage-tag.scheduled { color: #414b54; background: #e7eaed; }
+.inspection-stage-tag.in_progress { color: #075b39; background: #dff2e8; }
+.inspection-stage-tag.complete { color: #1d4e7c; background: #e2edf8; }
+.inspection-list-chevron { display: grid; width: 28px; height: 32px; place-items: center; padding: 0; border: 0; color: #59636e; background: transparent; font-family: inherit; font-size: 21px; cursor: pointer; }
+.inspection-list-chevron:hover { color: #243d4c; }
+
+@media (max-width: 900px) {
+  .inspection-advanced-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .inspection-list-quick-tools { width: 100%; justify-content: space-between; }
+  .inspection-filter-actions { width: 100%; justify-content: space-between; }
+  .inspection-advanced-filter-panel { padding: 12px 14px; }
+}
+@media (max-width: 520px) {
+  .inspection-advanced-filter-grid { grid-template-columns: 1fr; }
+  .inspection-selection-controls { border-left: 0; padding-left: 0; }
+  .inspection-list-quick-tools { flex-wrap: wrap; }
+}
+
+/* 대형 화면에서는 좌우 공간을 활용하고 표와 요약의 높이도 조금 여유롭게 둡니다. */
+@media (min-width: 1400px) {
+  .app-container:has(.main-dashboard) {
+    max-width: 1560px;
+    padding: 28px 40px 36px;
+  }
+  .app-container:has(.main-dashboard) .main-dashboard { gap: 24px; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 108px; padding: 16px 24px; }
+  .app-container:has(.main-dashboard) .inspection-table-row { min-height: 92px; }
+}
+
+/* 태블릿 폭에서는 열이 잘리는 넓은 표 대신 읽기 쉬운 2열 검사 카드로 전환합니다. */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-container:has(.main-dashboard) .inspection-table-head { display: none; }
+  .app-container:has(.main-dashboard) .inspection-table-scroll,
+  .app-container:has(.main-dashboard) .inspection-table-body { overflow: visible; }
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    min-width: 0;
+    min-height: 0;
+    padding: 17px 20px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-name { grid-column: 1 / -1; }
+  .app-container:has(.main-dashboard) .inspection-row-date,
+  .app-container:has(.main-dashboard) .inspection-row-assignee,
+  .app-container:has(.main-dashboard) .inspection-row-count { grid-column: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-range,
+  .app-container:has(.main-dashboard) .inspection-row-robot,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-stage-tag,
+  .app-container:has(.main-dashboard) .inspection-table-row > .connection-status,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-connection-unused { grid-column: 2; justify-self: start; }
+  .app-container:has(.main-dashboard) .inspection-list-chevron {
+    position: absolute;
+    top: 13px;
+    right: 12px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-open { padding-right: 32px; }
+}
+
+/* 태블릿 가로 폭에서는 열 간격과 최소 폭만 줄여 표를 한 화면에 맞춥니다. */
+@media (min-width: 1025px) and (max-width: 1399px) {
+  .app-container:has(.main-dashboard) .inspection-table-head,
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    grid-template-columns: minmax(180px, 1.65fr) minmax(118px, 1.1fr) minmax(95px, .9fr) minmax(80px, .75fr) minmax(74px, .7fr) minmax(116px, 1fr) minmax(75px, .7fr) minmax(84px, .8fr) 12px;
+    min-width: 0;
+    gap: 8px;
+  }
+  .app-container:has(.main-dashboard) .inspection-table-head { padding-right: 14px; padding-left: 14px; font-size: 11px; }
+  .app-container:has(.main-dashboard) .inspection-table-row { padding-right: 14px; padding-left: 14px; }
+}
+
+/* 모바일에서는 숨은 가로 스크롤이 생기지 않도록 검사 정보를 두 열 카드로 재배치합니다. */
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) .inspection-table-head { display: none; }
+  .app-container:has(.main-dashboard) .inspection-table-scroll,
+  .app-container:has(.main-dashboard) .inspection-table-body { overflow: visible; }
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px 14px;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-name { grid-column: 1 / -1; }
+  .app-container:has(.main-dashboard) .inspection-row-date,
+  .app-container:has(.main-dashboard) .inspection-row-assignee,
+  .app-container:has(.main-dashboard) .inspection-row-count { grid-column: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-range,
+  .app-container:has(.main-dashboard) .inspection-row-robot,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-stage-tag,
+  .app-container:has(.main-dashboard) .inspection-table-row > .connection-status,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-connection-unused { grid-column: 2; justify-self: start; }
+  .app-container:has(.main-dashboard) .inspection-table-row .inspection-list-chevron {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-open { padding-right: 28px; }
+}

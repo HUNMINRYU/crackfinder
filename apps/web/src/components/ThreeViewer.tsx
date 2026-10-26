@@ -90,10 +90,11 @@ function DefectCallout({ defect, markerPosition, length, labelPortal, onClose }:
   return <>
     <Line ref={lineRef} points={[markerPosition, markerPosition, markerPosition]} color={defect.color} lineWidth={1.25} transparent opacity={0.85} depthTest={false} />
     <group ref={anchorRef}><Html portal={labelPortal} center zIndexRange={[20, 0]}>
+      {/* 선택한 결함의 이름·거리·방향을 한 줄로 묶어 뷰어를 덜 가립니다. */}
       <div className="three-defect-tooltip is-selected three-defect-callout" style={{ borderColor: defect.color }}>
         <button className="three-defect-tooltip-close" type="button" title="결함 라벨 닫기" aria-label={`${defect.label} 결함 라벨 닫기`}
           onClick={(event) => { event.stopPropagation(); onClose(); }}>×</button>
-        <strong style={{ color: defect.color }}>{defect.label}</strong><span>위치 {defect.position.toFixed(2)} m · {defect.clock}시</span>
+        <strong style={{ color: defect.color }}>{defect.label}</strong><span>{defect.position.toFixed(2)} m · {defect.clock}시</span>
       </div>
     </Html></group>
   </>;
@@ -137,17 +138,19 @@ function RobotMarker({ positionM, midpoint }: { positionM: number; midpoint: num
 }
 
 function CameraSetup({ controlsRef, length }: { controlsRef: React.MutableRefObject<any>; length: number }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   useEffect(() => {
     // 초기 시점에서 반드시 왼쪽부터 오른쪽으로 거리가 증가하도록 배치합니다.
     camera.up.set(0, 1, 0);
     const scale = Math.max(8, length);
-    camera.position.set(scale * 0.12, scale * 0.52, scale * 1.3);
+    // 세로로 긴 화면에서는 관로 양끝이 잘리지 않도록 시야 폭에 맞춰 카메라를 물립니다.
+    const narrowViewFactor = Math.max(1, 1.45 / (size.width / Math.max(1, size.height)));
+    camera.position.set(scale * 0.12 * narrowViewFactor, scale * 0.52 * narrowViewFactor, scale * 1.3 * narrowViewFactor);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     controlsRef.current?.target.set(0, 0, 0);
     controlsRef.current?.update();
-  }, [camera, controlsRef, length]);
+  }, [camera, controlsRef, length, size.width, size.height]);
   return null;
 }
 
