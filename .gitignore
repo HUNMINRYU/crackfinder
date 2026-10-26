@@ -34,7 +34,7 @@ private/
 *.bag
 *.log
 # Personal capstone documents, local tool state and bulky QA captures
-칡스톤/
+캡스톤/
 .gstack/
 docs/images/system-explainer/
 docs/system-explainer-evidence.md
