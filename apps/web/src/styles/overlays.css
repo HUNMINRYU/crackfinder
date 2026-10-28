@@ -1,0 +1,701 @@
+/* 검사 등록·삭제 확인, 결함 검토 서랍과 확대 보기 팝업의 배치를 관리합니다. */
+.expanded-view-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.expanded-view-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(80vw, 1440px);
+  height: 80vh;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-lg);
+  background: #161618;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.42);
+}
+
+.expanded-view-modal:fullscreen,
+.expanded-view-modal.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.expanded-view-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 62px;
+  padding: 10px 16px 10px 22px;
+  color: #fff;
+  background: #202023;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.expanded-view-heading,
+.expanded-view-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.expanded-view-heading {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 보기 전환은 팝업 내부 상태만 바꾸며 두 영역은 같은 공간을 나누어 사용합니다. */
+.expanded-view-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid #484a4d; border-radius: 7px; }
+.expanded-view-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 4px; color: #c9ced1; background: transparent; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.expanded-view-switch button:hover { color: #fff; background: #34373a; }
+.expanded-view-switch button[aria-pressed="true"] { color: #202a31; background: #e8edef; }
+.expanded-view-switch .dashboard-icon { width: 16px; height: 16px; flex-basis: 16px; color: currentColor; }
+.expanded-view-toolbar button:focus-visible { outline: 2px solid #a8c8db; outline-offset: 3px; }
+.expanded-view-content { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
+.expanded-view-content.is-split { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #484d50; }
+.expanded-view-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: #111619; }
+.expanded-pane-title { display: flex; align-items: center; gap: 7px; flex-shrink: 0; margin: 0; padding: 10px 14px; border-bottom: 1px solid #333a3e; color: #d3dbdf; background: #191e21; font-size: 12px; font-weight: 500; }
+.expanded-pane-title .dashboard-icon { width: 16px; height: 16px; flex-basis: 16px; color: currentColor; }
+.expanded-view-error { flex-shrink: 0; margin: 0; padding: 8px 16px; color: #efc7a4; background: #342920; font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .expanded-view-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px; }
+  .expanded-view-switch { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .expanded-view-actions { grid-column: 2; grid-row: 1; }
+}
+
+@media (max-width: 700px), (max-width: 1000px) and (orientation: portrait) {
+  .expanded-view-content.is-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .expanded-view-backdrop { padding: 8px; }
+  .expanded-view-modal { width: 100%; height: calc(100dvh - 16px); border-radius: 8px; }
+  .expanded-view-heading { gap: 7px; font-size: 13px; font-weight: 600; }
+  .expanded-view-heading .dashboard-icon { display: none; }
+  .expanded-view-actions { gap: 6px; }
+  .expanded-view-actions .modal-action-button { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .expanded-view-actions .modal-action-button span { display: none; }
+  .expanded-view-actions .modal-close-button { width: 40px; height: 40px; }
+  .expanded-view-switch { width: 100%; }
+  .expanded-view-switch button { flex: 1; min-height: 40px; padding: 0 5px; font-size: 11px; }
+  .expanded-pane-title { padding: 7px 12px; }
+}
+
+.expanded-view-heading .dashboard-icon {
+  color: #fff;
+}
+
+.expanded-view-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #161618;
+}
+
+.expanded-view-viewport > div {
+  width: 100%;
+  height: 100%;
+}
+
+/* 검사 상세의 고정 카메라 높이가 확대 보기까지 덮지 않도록 팝업 안에서는 전부 채웁니다. */
+.app-container:has(.dashboard-main-grid) .expanded-camera-viewport > .camera-screen-expanded {
+  height: 100%;
+  min-height: 0;
+}
+.review-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(23, 23, 23, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.review-modal {
+  width: min(90vw, 760px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 24px 28px 28px;
+  border: 1px solid var(--border-line);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.28);
+}
+
+.review-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-line);
+}
+
+.review-modal-header h2 {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.review-modal-close {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.review-modal-close:hover {
+  color: var(--text-primary);
+  border-color: #c5cbd1;
+  background: #f7f8f9;
+}
+
+.review-frame-preview {
+  position: relative;
+  display: flex;
+  height: 300px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #242426;
+  border-radius: 10px;
+  background: #0d0d0f;
+  color: #8b95a1;
+  font-size: 13px;
+}
+
+.review-empty-status {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e8eb;
+  font-size: 12px;
+}
+
+.review-section {
+  margin: 20px 0;
+}
+
+.review-section h3,
+.review-memo-field label {
+  display: block;
+  margin-bottom: 9px;
+  color: #59636e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.review-detection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-detection-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--border-line);
+  border-radius: 9px;
+  background: #f8f9fa;
+  font-size: 14px;
+}
+
+.review-detection-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-detection-row strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.review-field-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.review-confidence-high {
+  color: var(--accent-red) !important;
+}
+
+.review-no-detections {
+  padding: 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.review-memo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.review-memo-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid #d5dbe1;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.review-memo-field input::placeholder {
+  color: #a0a8b1;
+}
+
+.review-memo-field input:focus {
+  border-color: #6b9df7;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.13);
+}
+
+.review-action-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.review-action-button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 50px;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.review-action-button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.review-action-button:focus-visible,
+.review-modal-close:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.28);
+  outline-offset: 2px;
+}
+
+.review-action-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.review-confirm-button {
+  border-color: #16804a;
+  background: #16804a;
+  color: #fff;
+}
+
+.review-confirm-button:not(:disabled):hover {
+  border-color: #116b3d;
+  background: #116b3d;
+  box-shadow: 0 4px 12px rgba(22, 128, 74, 0.2);
+}
+
+.review-reject-button {
+  border-color: #fecdca;
+  background: #fff3f2;
+  color: #c4322b;
+}
+
+.review-reject-button:not(:disabled):hover {
+  border-color: #fda29b;
+  background: #fee4e2;
+}
+
+.review-pending-button {
+  border-color: #d5dbe1;
+  background: #fff;
+  color: #59636e;
+}
+
+.review-pending-button:not(:disabled):hover {
+  border-color: #aeb6bf;
+  background: #f5f6f7;
+}
+
+@media (max-width: 700px) {
+  .review-modal-backdrop {
+    padding: 12px;
+  }
+
+  .review-modal {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    padding: 20px 16px;
+  }
+
+  .review-modal-header h2 {
+    font-size: 18px;
+  }
+
+  .review-frame-preview {
+    height: min(52vw, 280px);
+  }
+
+  .review-detection-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .review-action-row {
+    flex-direction: column;
+  }
+
+  .review-action-button {
+    min-height: 48px;
+  }
+}
+.inspection-form-modal select, .inspection-form-modal textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #d5dbe1; border-radius: 8px; color: #191f28; background: white; font-size: 13px; font-weight: 500; }
+.inspection-form-modal textarea { min-height: 72px; resize: vertical; }
+.form-field b { color: #b42318; font-size: 12px; }
+.unit-input { position: relative; display: block; }
+.unit-input input { padding-right: 30px !important; appearance: textfield; -moz-appearance: textfield; }
+.unit-input input::-webkit-inner-spin-button, .unit-input input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.unit-input i { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: #59636e; font-size: 12px; font-style: normal; }
+.field-error { display: block; color: #b42318 !important; font-size: 10px !important; font-weight: 600 !important; }
+.field-warning { color: #a65300 !important; font-size: 10px !important; font-weight: 600 !important; }
+.additional-fields-toggle { display: flex; width: 100%; justify-content: space-between; margin-top: 16px; padding: 11px 0; border: 0; border-top: 1px solid #e7ebee; color: #34404a; background: none; font-size: 12px; font-weight: 700; cursor: pointer; }
+.additional-fields-toggle span { font-size: 16px; }
+.additional-fields { padding-bottom: 8px; }
+.inspection-form-actions .main-add-button { min-height: 42px; padding: 0 15px; }
+.inspection-form-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(17, 21, 24, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.inspection-form-modal {
+  width: min(100%, 680px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 25px 28px 22px;
+  border: 1px solid #e1e5e9;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.26);
+}
+
+.inspection-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e7ebee;
+}
+
+.inspection-form-header .type-label {
+  color: #59636e;
+  font-size: 11px;
+}
+
+.inspection-form-header h2 {
+  margin-top: 3px;
+  color: #191f28;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.inspection-form-description {
+  margin: 15px 0 19px;
+  color: #59636e;
+  font-size: 13px;
+}
+
+.inspection-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 16px;
+}
+
+.form-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: #34404a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.form-field-wide { grid-column: 1 / -1; }
+
+.form-field > input,
+.inspection-range-inputs input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #d5dbe1;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #191f28;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.form-field > input:focus,
+.inspection-range-inputs input:focus {
+  border-color: #6b91bd;
+  box-shadow: 0 0 0 3px rgba(70, 120, 189, 0.12);
+}
+
+.form-field > input::placeholder { color: #7a858e; }
+
+.inspection-range-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.inspection-range-inputs > span {
+  padding-bottom: 12px;
+  color: #59636e;
+}
+
+.inspection-range-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inspection-range-inputs small {
+  color: #66727b;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.inspection-form-error {
+  margin-top: 12px;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.inspection-form-note {
+  margin-top: 17px;
+  color: #66727b;
+  font-size: 11px;
+}
+
+.inspection-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 19px;
+  padding-top: 15px;
+  border-top: 1px solid #edf0f2;
+}
+
+.inspection-form-cancel {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #d5dbe1;
+  border-radius: 9px;
+  background: #fff;
+  color: #46515b;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.inspection-form-cancel:hover { background: #f7f8f9; }
+
+@media (max-width: 700px) {
+  .inspection-form-backdrop { padding: 10px; }
+  .inspection-form-modal { padding: 20px 16px 16px; max-height: calc(100vh - 20px); }
+  .inspection-form-grid { grid-template-columns: 1fr; gap: 13px; }
+  .form-field-wide { grid-column: auto; }
+}
+.inspection-form-modal select, .inspection-form-modal textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #d5dbe1; border-radius: 8px; color: #191f28; background: white; font-size: 13px; font-weight: 500; }
+.styled-date-input { font-family: inherit; font-size: 13px; color: #191f28; accent-color: #315f89; }
+
+/* 검사 등록은 입력 순서가 또렷한 작업 창으로 정리하고, 흐린 배경 효과는 제거합니다. */
+.inspection-form-backdrop {
+  padding: 24px;
+  background: rgba(17, 21, 24, .5);
+  backdrop-filter: none;
+}
+.inspection-form-modal {
+  width: min(100%, 760px);
+  max-height: calc(100vh - 48px);
+  max-height: min(calc(100dvh - 48px), 880px);
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  overflow: hidden;
+  border-color: #dfe4e7;
+  border-radius: 8px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .16);
+}
+.inspection-form-modal form { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.inspection-form-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.inspection-form-header { align-items: center; padding-bottom: 0; border: 0; }
+.inspection-form-header h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.025em; }
+.inspection-form-header .review-modal-close { width: 36px; height: 36px; border-radius: 6px; }
+.inspection-form-description { margin: 8px 0 22px; color: #515d67; font-size: 14px; }
+.inspection-form-grid { gap: 18px 20px; }
+.form-field { gap: 8px; color: #303a43; font-size: 13px; font-weight: 500; }
+.form-field-label { display: inline-flex; align-items: baseline; gap: 2px; }
+.form-field > input,
+.inspection-range-inputs input,
+.inspection-form-modal select,
+.inspection-form-modal textarea {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-color: #d1d8dd;
+  border-radius: 6px;
+  color: #151c22;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.inspection-form-modal textarea { min-height: 84px; resize: vertical; }
+.form-field > input::placeholder,
+.inspection-form-modal textarea::placeholder { color: #65717b; }
+.form-field > input:focus,
+.inspection-range-inputs input:focus,
+.inspection-form-modal select:focus,
+.inspection-form-modal textarea:focus {
+  border-color: #306f99;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(48, 111, 153, .14);
+}
+.form-field b { margin: 0; font-size: 13px; }
+.inspection-range-inputs { gap: 12px; }
+.inspection-range-inputs label { gap: 6px; }
+.inspection-range-inputs small { color: #58636d; font-size: 12px; font-weight: 400; }
+.unit-input i { right: 12px; color: #515d67; font-size: 13px; font-weight: 500; }
+.field-error,
+.field-warning { margin-top: 1px; font-size: 12px !important; font-weight: 500 !important; }
+.additional-fields-toggle {
+  margin-top: 12px;
+  padding: 14px 0;
+  border-top-color: #e7ebee;
+  color: #303a43;
+  font-size: 13px;
+  font-weight: 550;
+}
+.additional-fields-toggle span { color: #515d67; font-size: 18px; }
+.additional-fields { padding: 4px 0 8px; }
+.inspection-form-actions { align-items: center; gap: 8px; margin-top: 20px; padding-top: 16px; }
+.inspection-form-actions { flex: 0 0 auto; background: #fff; }
+.inspection-form-actions .inspection-form-cancel,
+.inspection-form-actions .main-add-button { min-height: 40px; border-radius: 6px; font-size: 13px; }
+.inspection-form-actions .inspection-form-cancel:first-child { border-color: transparent; background: transparent; }
+.inspection-form-actions .inspection-form-cancel:first-child:hover { background: #f2f4f6; }
+.inspection-form-actions .main-add-button { padding: 0 16px; }
+
+@media (max-width: 700px) {
+  .inspection-form-backdrop { align-items: flex-end; padding: 8px; }
+  .inspection-form-modal {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 20px 16px 16px;
+    border-radius: 8px;
+  }
+  .inspection-form-description { margin-bottom: 20px; }
+  .inspection-form-grid { grid-template-columns: 1fr; gap: 16px; }
+  .form-field-wide { grid-column: auto; }
+  .inspection-range-inputs { gap: 8px; }
+  .inspection-form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .inspection-form-actions .main-add-button { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* 태블릿 입력 시 화면 확대를 막고 주요 폼 조작을 충분한 높이로 제공합니다. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .inspection-form-modal .form-field > input,
+  .inspection-form-modal .inspection-range-inputs input,
+  .inspection-form-modal select,
+  .inspection-form-modal textarea { font-size: 16px; }
+  .inspection-form-header .review-modal-close { width: 44px; height: 44px; }
+  .inspection-form-actions .inspection-form-cancel,
+  .inspection-form-actions .main-add-button { min-height: 44px; }
+  .inspection-selection-toggle,
+  .inspection-delete-actions button { min-height: 44px; }
+}
+
+.inspection-delete-backdrop { position: fixed; z-index: 1250; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(17, 21, 24, .42); }
+.inspection-delete-dialog { width: min(100%, 410px); padding: 24px; border: 1px solid #dfe4e7; border-radius: 10px; background: #fff; box-shadow: 0 18px 50px rgba(20, 29, 34, .2); }
+
+/* 태블릿의 확대·분할 보기 전환과 팝업 닫기 버튼을 터치하기 쉽게 키웁니다. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .expanded-view-toolbar button { min-width: 44px; min-height: 44px; }
+  .expanded-view-switch button { min-height: 44px; }
+}
+.inspection-delete-dialog .type-label { color: #64717a; font-size: 11px; }
+.inspection-delete-dialog h2 { margin: 7px 0 8px; color: #182129; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.inspection-delete-dialog p { margin: 0; color: #59636e; font-size: 13px; line-height: 1.6; }
+.inspection-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.inspection-delete-actions button { min-height: 38px; padding: 0 13px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.inspection-delete-cancel { border: 1px solid #d5dbe1; color: #46515b; background: #fff; }
+.inspection-delete-confirm { border: 1px solid #a83d38; color: #fff; background: #a83d38; }
+.inspection-delete-confirm:hover { border-color: #8f302c; background: #8f302c; }
+@media (max-width: 520px) {
+  .inspection-delete-dialog { padding: 20px; }
+  .inspection-delete-actions button { flex: 1; }
+}

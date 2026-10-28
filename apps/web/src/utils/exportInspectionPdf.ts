@@ -1,6 +1,7 @@
 /** 한글 리포트를 캔버스에 그린 뒤 외부 라이브러리 없이 PDF 파일로 내려받습니다. */
 import type { Inspection } from '../mockData';
 import type { DetectionEvent } from '../components/DetectionLogPanel';
+import { getReviewStatus, getVisibleDefects } from './defectReview';
 
 const PAGE_WIDTH = 1240;
 const PAGE_HEIGHT = 1754;
@@ -53,7 +54,10 @@ export async function exportInspectionPdf(inspection: Inspection, events: Detect
     `담당자  ${inspection.assignee || '미입력'} · 로봇 ID  ${inspection.robot_id}`, `관 직경  ${inspection.diameter_mm} mm · 관 재질  ${inspection.material}`,
   ]) paragraph(line);
   const length = inspection.end_position_m - inspection.start_position_m;
-  y += 22; paragraph(`총 결함 수  ${events.length}건 · 결함 밀도  ${length > 0 ? (events.length / length).toFixed(2) : '0.00'}개/m`, 24, '#191f28', true);
+  // 화면과 같은 오탐 제외 기준으로 집계하되 아래 기록에는 오탐 이력도 남깁니다.
+  const defectCount = getVisibleDefects(events).length;
+  y += 22; paragraph(`총 결함 수  ${defectCount}건 · 결함 밀도  ${length > 0 ? (defectCount / length).toFixed(2) : '0.00'}개/m`, 24, '#191f28', true);
+  paragraph(`전체 검토 기록 ${events.length}건 · 오탐 ${events.length - defectCount}건 (결함 수에서 제외)`, 20, '#59636e');
   if (inspection.memo) { y += 12; paragraph(`검사 메모  ${inspection.memo}`, 20, '#59636e'); }
   y += 32; paragraph('결함 상세', 26, '#191f28', true); y += 10;
   if (!events.length) paragraph('발견된 결함 없음', 22, '#59636e');
@@ -65,8 +69,8 @@ export async function exportInspectionPdf(inspection: Inspection, events: Detect
     context.strokeStyle = '#e5e8eb'; context.beginPath(); context.moveTo(72, y - 12); context.lineTo(PAGE_WIDTH - 72, y - 12); context.stroke(); y += 20;
     paragraph(`${name} · 심각도 ${severity}`, 24, '#191f28', true);
     paragraph(`위치 ${event.observed_position_m?.toFixed(2) ?? '알 수 없음'} m · ${event.clock}시 방향`, 21);
-    paragraph(`길이 ${event.size?.length_mm ?? 42} mm · 폭 ${event.size?.width_mm ?? 18} mm · AI 신뢰도 ${(score * 100).toFixed(0)}%`, 21);
-    paragraph(`검토 상태  ${event.review_status ?? '미검토'}`, 21, '#59636e');
+    paragraph(`AI 신뢰도 ${(score * 100).toFixed(0)}%`, 21);
+    paragraph(`검토 상태  ${getReviewStatus(event)}`, 21, '#59636e');
     paragraph(`작업자 메모  ${event.review.note || '없음'}`, 21, '#59636e'); y += 28;
   }
   // 브라우저 기본 한글 글꼴로 만든 이미지 페이지를 PDF에 넣어 별도 폰트 다운로드를 피합니다.

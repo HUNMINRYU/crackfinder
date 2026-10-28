@@ -1,0 +1,93 @@
+/* 개발 전용 미리보기 도구의 상단 크기 선택기와 기기 화면 프레임을 구성합니다. */
+.responsive-preview-page {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  flex-direction: column;
+  overflow: hidden;
+  color: #20272d;
+  background: #eef1f3;
+  font-family: inherit;
+}
+
+.responsive-preview-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  border-bottom: 1px solid #dbe0e4;
+  background: #fff;
+}
+
+.responsive-preview-heading,
+.responsive-preview-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.responsive-preview-heading strong { font-size: 14px; font-weight: 650; }
+.responsive-preview-heading span { color: #66727b; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.responsive-preview-presets button,
+.responsive-preview-exit {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #d6dde2;
+  border-radius: 7px;
+  color: #59636e;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.responsive-preview-presets button:hover,
+.responsive-preview-exit:hover { background: #f5f7f8; }
+.responsive-preview-presets button.active { border-color: #a7b6c0; color: #24323b; background: #eef2f4; font-weight: 600; }
+.responsive-preview-exit { white-space: nowrap; }
+
+.responsive-preview-stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  justify-content: center;
+  overflow: auto;
+  padding: 20px;
+}
+
+.responsive-preview-stage iframe {
+  display: block;
+  flex: 0 0 auto;
+  border: 1px solid #cbd3d8;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 30px rgb(28 39 46 / 12%);
+}
+
+.responsive-preview-launch {
+  min-height: 39px;
+  padding: 0 11px;
+  border: 1px solid #d6dde2;
+  border-radius: 7px;
+  color: #59636e;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.responsive-preview-launch:hover { background: #f5f7f8; }
+
+@media (max-width: 700px) {
+  .responsive-preview-toolbar { align-items: flex-start; flex-wrap: wrap; gap: 9px; padding: 10px 12px; }
+  .responsive-preview-heading { min-height: 34px; }
+  .responsive-preview-presets { order: 3; width: 100%; overflow-x: auto; }
+  .responsive-preview-presets button { flex: 0 0 auto; }
+  .responsive-preview-exit { margin-left: auto; }
+  .responsive-preview-stage { justify-content: flex-start; padding: 12px; }
+}
