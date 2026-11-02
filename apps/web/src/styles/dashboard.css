@@ -1,0 +1,935 @@
+/* 대시보드의 요약 지표, 검색·필터·검사 선택·목록과 화면 폭별 배치를 관리합니다. */
+.main-header-brand { display: flex; align-items: center; gap: 12px; color: #59636e; font-size: 12px; }
+.home-summary-card { appearance: none; text-align: left; cursor: pointer; }
+.home-summary-card:hover { border-color: #cbd6df; background: #fbfcfd; transform: translateY(-1px); }
+.summary-subtext { color: #59636e; font-size: 11px; font-weight: 550; }
+.summary-icon { position: absolute; top: 13px; right: 16px; color: #4678bd; font-style: normal; font-size: 17px; }
+.summary-icon.orange { color: #b45309; }
+.summary-icon.red { color: #b42318; }
+.inspection-list-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 18px; border-top: 1px solid #edf0f2; }
+.filter-chips, .inspection-sort-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.filter-chips button { min-height: 30px; padding: 0 10px; border: 1px solid #d9dfe4; border-radius: 999px; color: #46515b; background: white; font-size: 11px; cursor: pointer; }
+.filter-chips button.active { color: #1d3d5b; border-color: #9eb5c9; background: #eff5f9; font-weight: 700; }
+.inspection-sort-tools label { display: flex; align-items: center; gap: 5px; color: #59636e; font-size: 11px; }
+.inspection-sort-tools select { height: 31px; max-width: 135px; padding: 0 7px; border: 1px solid #d9dfe4; border-radius: 7px; color: #34404a; background: #fff; font-size: 11px; }
+.inspection-table-scroll { overflow-x: auto; }
+.inspection-table-head, .inspection-table-row { grid-template-columns: minmax(220px, 1.8fr) minmax(126px, 1fr) minmax(105px, .85fr) minmax(90px, .75fr) minmax(82px, .7fr) minmax(105px, .85fr) minmax(86px, .7fr) minmax(90px, .75fr) 12px; min-width: 1120px; }
+.inspection-table-body { overflow: visible; }
+.inspection-row-name strong { display: flex; align-items: center; gap: 6px; }
+.inspection-type-tag { padding: 2px 6px; border-radius: 5px; color: #59636e; background: #edf0f2; font-size: 9px; font-style: normal; font-weight: 700; }
+.inspection-type-tag.urgent { color: #a42a23; background: #fff0ed; }
+.inspection-defect-count { display: flex; flex-direction: column; gap: 1px; }
+.inspection-defect-count > strong { font-size: 13px; }
+.mini-severity-counts { color: #59636e !important; font-size: 9px !important; font-weight: 500 !important; white-space: nowrap; }
+@media (max-width: 768px) { .inspection-list-tools { align-items:flex-start; flex-direction:column; } .inspection-sort-tools { width:100%; } .inspection-sort-tools label { flex:1; } .inspection-sort-tools select { max-width:none;min-width:0;width:100%; } .home-summary-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .home-summary-card { min-height:96px;padding:13px; } .summary-subtext { line-height:1.35; } }
+.main-header-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 13px;
+}
+
+.main-header-brand > span {
+  color: #59636e;
+  font-size: 12px;
+}
+
+.main-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-bottom: 24px;
+}
+
+.main-dashboard-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 2px 2px;
+}
+
+.main-dashboard-heading .type-label {
+  color: #59636e;
+  font-size: 12px;
+}
+
+.main-dashboard-heading h1 {
+  margin-top: 4px;
+  color: #191f28;
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.main-dashboard-heading p {
+  margin-top: 5px;
+  color: #59636e;
+  font-size: 13px;
+}
+
+.home-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.home-summary-card {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 18px 22px;
+  border: 1px solid var(--border-line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.home-summary-card > span {
+  color: #59636e;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.home-summary-card strong {
+  color: #191f28;
+  font-size: 27px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.home-summary-card strong small {
+  margin-left: 4px;
+  color: #59636e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.summary-accent {
+  position: absolute;
+  top: 17px;
+  right: 18px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.summary-accent.blue { background: #4678bd; }
+.summary-accent.orange { background: #d97706; }
+.summary-accent.red { background: #d9484d; }
+
+.main-inspection-panel {
+  overflow: hidden;
+  border: 1px solid var(--border-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.main-inspection-toolbar {
+  display: flex;
+  min-height: 78px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 20px;
+}
+
+.main-inspection-toolbar > div {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+}
+
+.main-inspection-toolbar h2 {
+  color: #191f28;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.main-inspection-toolbar > div > span {
+  color: #66727b;
+  font-size: 12px;
+}
+
+.inspection-search-field {
+  display: flex;
+  width: min(100%, 310px);
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #d9dfe4;
+  border-radius: 8px;
+  background: #fff;
+  color: #59636e;
+}
+
+.inspection-search-field:focus-within {
+  border-color: #7695b5;
+  box-shadow: 0 0 0 3px rgba(70, 120, 189, 0.1);
+}
+
+.inspection-search-field > span {
+  font-size: 21px;
+  line-height: 1;
+}
+
+.inspection-search-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #191f28;
+  font-size: 12px;
+}
+
+.inspection-table-head,
+.inspection-table-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.65fr) minmax(125px, 1.22fr) minmax(110px, 1fr) minmax(95px, 0.85fr) minmax(76px, 0.65fr) minmax(50px, 0.42fr) minmax(85px, 0.75fr) 14px;
+  align-items: center;
+  gap: 11px;
+  min-width: 980px;
+}
+
+.inspection-table-head {
+  min-height: 42px;
+  padding: 0 20px;
+  border-top: 1px solid #edf0f2;
+  border-bottom: 1px solid #e7ebee;
+  background: #f8f9fa;
+  color: #59636e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.inspection-table-body {
+  overflow-x: auto;
+}
+
+.inspection-table-row {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 20px;
+  border: 0;
+  border-bottom: 1px solid #edf0f2;
+  background: #fff;
+  color: #34404a;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.inspection-table-row:last-child { border-bottom: 0; }
+
+.inspection-table-row:hover {
+  background: #f6f9fb;
+}
+
+.inspection-row-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspection-row-name strong {
+  overflow: hidden;
+  color: #202a31;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspection-row-name small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #59636e;
+  font-size: 11px;
+}
+
+.inspection-row-name .dashboard-icon {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+
+.inspection-row-date { color: #46515b; }
+.robot-id-cell { color: #46515b; font-weight: 650; }
+
+.inspection-defect-count {
+  color: #202a31;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inspection-defect-count small {
+  margin-left: 3px;
+  color: #66727b;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.inspection-table-row .connection-status {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.inspection-table-row .connection-status-dot { width: 6px; height: 6px; }
+
+.inspection-list-chevron {
+  justify-self: end;
+  color: #59636e;
+  font-size: 21px;
+}
+
+.inspection-empty-state {
+  padding: 40px 16px;
+  color: #59636e;
+  font-size: 13px;
+  text-align: center;
+}
+
+.main-panel-footer {
+  padding: 11px 20px;
+  border-top: 1px solid #edf0f2;
+  background: #fbfcfc;
+  color: #66727b;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .inspection-table-head,
+  .inspection-table-row { grid-template-columns: minmax(180px, 1.5fr) minmax(120px, 1fr) minmax(100px, .8fr) minmax(90px, .8fr) minmax(75px, .6fr) minmax(50px, .4fr) minmax(80px, .7fr) 12px; }
+  .home-summary-grid { gap: 12px; }
+}
+
+@media (max-width: 700px) {
+  .main-header-brand { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .main-header-brand .brand-logo { font-size: 22px; }
+  .main-dashboard { gap: 16px; }
+  .main-dashboard-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .main-dashboard-heading h1 { font-size: 25px; }
+  .home-summary-grid { grid-template-columns: 1fr; gap: 9px; }
+  .home-summary-card { min-height: 78px; padding: 14px 17px; }
+  .home-summary-card strong { font-size: 23px; }
+  .main-inspection-toolbar { align-items: stretch; flex-direction: column; padding: 15px; }
+  .main-inspection-toolbar > div { justify-content: space-between; }
+  .inspection-search-field { width: 100%; }
+  .inspection-table-head { display: none; }
+  .inspection-table-body { overflow: visible; }
+  .inspection-table-row {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 9px 12px;
+    min-width: 0;
+    padding: 15px;
+  }
+  .inspection-row-name { grid-column: 1 / -1; }
+  .inspection-row-date { grid-column: 1; }
+  .inspection-row-range { grid-column: 2; }
+  .inspection-row-assignee { grid-column: 1; }
+  .inspection-row-robot { grid-column: 2; }
+  .inspection-row-count { grid-column: 1; }
+  .inspection-table-row .connection-status { grid-column: 2; justify-self: start; }
+  .inspection-table-row .inspection-list-chevron { display: none; }
+  .main-panel-footer { padding: 10px 15px; }
+}
+
+.inspection-list-page {
+  min-height: 58vh;
+  padding: 28px;
+  border: 1px solid var(--border-line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.inspection-list-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.inspection-list-heading .type-label {
+  color: #59636e;
+  font-size: 12px;
+}
+
+.inspection-list-heading h1 {
+  margin-top: 4px;
+  color: var(--text-primary);
+  font-size: 28px;
+}
+
+.inspection-list-count {
+  color: #59636e;
+  font-size: 13px;
+}
+
+.inspection-list-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 18px;
+  padding: 17px 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.inspection-list-row:hover {
+  border-color: #b9c4cc;
+  background: #f8fafb;
+}
+
+.inspection-list-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.inspection-list-copy strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspection-list-copy > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #59636e;
+  font-size: 12px;
+}
+
+.inspection-list-copy .dashboard-icon {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+}
+
+.inspection-list-copy i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #87919a;
+}
+
+.inspection-list-chevron {
+  color: #59636e;
+  font-size: 22px;
+}
+
+@media (max-width: 700px) {
+
+  .inspection-list-page {
+    padding: 21px 16px;
+  }
+
+  .inspection-list-row {
+    gap: 10px;
+    padding: 14px 11px;
+  }
+
+  .inspection-list-copy > span {
+    flex-wrap: wrap;
+    font-size: 11px;
+  }
+}
+.home-summary-card { appearance: none; text-align: left; cursor: pointer; }
+.inspection-table-scroll { overflow-x: auto; }
+.inspection-table-body { overflow: visible; }
+.inspection-table-head, .inspection-table-row { grid-template-columns: minmax(220px, 1.8fr) minmax(126px, 1fr) minmax(105px, .85fr) minmax(90px, .75fr) minmax(82px, .7fr) minmax(105px, .85fr) minmax(86px, .7fr) minmax(90px, .75fr) 12px; min-width: 1120px; }
+.inspection-row-name strong { display: flex; align-items: center; gap: 6px; }
+.inspection-defect-count { display: flex; flex-direction: column; gap: 1px; }
+.inspection-defect-count > strong { font-size: 13px; }
+.mini-severity-counts { color: #59636e !important; font-size: 9px !important; white-space: nowrap; }
+.inspection-table-body .inspection-table-row { height: auto; }
+.inspection-type-tag { flex: 0 0 auto; }
+@media (max-width: 768px) { .home-summary-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 520px) { .home-summary-grid { grid-template-columns: 1fr; } }
+
+/* 요청된 대시보드 상태·필터와 상세 카드의 배치만 기존 디자인 위에서 조정합니다. */
+.inspection-table-row > .inspection-stage-tag,
+.inspection-table-row > .connection-status { display: inline-flex; width: auto; justify-self: center; justify-content: center; }
+.inspection-connection-unused { text-align: center; color: var(--text-secondary); }
+.home-summary-card { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+.home-summary-card:hover { border-color: #c7d2dc; background: #fbfcfd; box-shadow: 0 3px 12px rgba(31,45,54,.06); }
+.summary-icon { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; background: #edf3fb; }
+.summary-icon.orange { background: var(--accent-orange-bg); }
+.summary-icon.red { background: var(--accent-red-bg); }
+.summary-icon .dashboard-icon { width: 20px; height: 20px; flex: 0 0 20px; }
+.inspection-sort-tools select {
+  height: 36px; padding: 0 29px 0 10px; border: 1px solid #d9dfe4; border-radius: 8px;
+  appearance: none; font-family: inherit; color: #34404a; background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2359636e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
+}
+.inspection-sort-tools select:focus-visible { outline: 2px solid #6091d7; outline-offset: 2px; }
+.inspection-type-tag { font-size: 11px; font-weight: 650; color: #435d79; background: #eaf0f6; }
+.inspection-type-tag.urgent { color: #b42318; background: var(--accent-red-bg); }
+.inspection-table-head, .inspection-table-row { grid-template-columns: minmax(220px,1.8fr) minmax(126px,1fr) minmax(105px,.85fr) minmax(90px,.75fr) minmax(82px,.7fr) minmax(146px,1.1fr) minmax(86px,.7fr) minmax(90px,.75fr) 12px; min-width: 1160px; }
+.inspection-defect-count { align-items: center; gap: 5px; }
+.mini-severity-counts { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px; }
+.mini-severity-counts i { padding: 2px 4px; border-radius: 4px; font-size: 9px; line-height: 1.4; font-style: normal; white-space: nowrap; }
+.mini-severity-counts i.high { color: #a42a23; background: #fff0ed; }
+.mini-severity-counts i.medium { color: #9a4b00; background: #fff5e8; }
+.mini-severity-counts i.low { color: #087443; background: #e8f7ef; }
+
+/* 결함·검사 상태·로봇 연결의 머리글과 셀을 같은 폭, 같은 중심선으로 정렬합니다. */
+.inspection-table-head,
+.inspection-table-row {
+  grid-template-columns: minmax(220px,1.8fr) minmax(126px,1fr) minmax(105px,.85fr) minmax(90px,.75fr) minmax(82px,.7fr) repeat(3, minmax(126px,.95fr)) 12px;
+}
+.inspection-table-head > :nth-child(6),
+.inspection-table-head > :nth-child(7),
+.inspection-table-head > :nth-child(8) { text-align: center; }
+.inspection-table-row > :nth-child(6),
+.inspection-table-row > :nth-child(7),
+.inspection-table-row > :nth-child(8) { justify-self: center; }
+
+/* 대시보드는 관로 검사 데이터를 먼저 읽도록 중립적인 바탕과 공유 요약 면을 사용합니다. */
+.app-container:has(.main-dashboard) {
+  max-width: 1272px;
+  padding: 24px 32px 48px;
+}
+
+.app-container:has(.main-dashboard) .inspection-nav { margin-bottom: 24px; }
+.app-container:has(.main-dashboard) .brand-logo { font-size: 22px; font-weight: 700; letter-spacing: -.045em; }
+.app-container:has(.main-dashboard) .main-dashboard { gap: 20px; }
+.app-container:has(.main-dashboard) .main-dashboard-heading { padding: 4px 2px 0; }
+.app-container:has(.main-dashboard) .main-dashboard-heading .type-label { color: #58636d; font-size: 12px; }
+/* 화면 폭에 따라 제목을 한 단계 키우되 작은 화면에서도 과하게 커지지 않게 제한합니다. */
+.app-container:has(.main-dashboard) .main-dashboard-heading h1 { margin-top: 5px; font-size: clamp(25px, 2vw, 28px); font-weight: 600; letter-spacing: -.025em; }
+.app-container:has(.main-dashboard) .main-dashboard-heading p { margin-top: 5px; color: #515d67; font-size: 14px; }
+
+/* 세 지표는 카드 세 장 대신 하나의 현황 띠로 묶고, 상태별 색은 데이터에만 남깁니다. */
+.app-container:has(.main-dashboard) .home-summary-grid {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.app-container:has(.main-dashboard) .home-summary-card {
+  min-height: 96px;
+  gap: 6px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-left: 1px solid #e9edef; }
+.app-container:has(.main-dashboard) .home-summary-card:hover { transform: none; border-color: #e9edef; background: #fafbfc; box-shadow: none; }
+.app-container:has(.main-dashboard) .home-summary-card > span { color: #4d5963; font-size: 12px; font-weight: 500; }
+.app-container:has(.main-dashboard) .home-summary-card strong { font-size: 25px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.app-container:has(.main-dashboard) .home-summary-card strong small { font-size: 12px; font-weight: 400; }
+.app-container:has(.main-dashboard) .summary-subtext { color: #58636d; font-size: 12px; font-weight: 400; }
+
+/* 표의 경계와 간격만 남겨 데이터 행이 주인공이 되도록 합니다. */
+.app-container:has(.main-dashboard) .main-inspection-panel {
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.app-container:has(.main-dashboard) .main-inspection-toolbar { min-height: 68px; padding: 14px 18px; }
+.app-container:has(.main-dashboard) .main-inspection-toolbar h2 { font-size: 16px; font-weight: 600; }
+.app-container:has(.main-dashboard) .main-inspection-toolbar > div > span { color: #58636d; font-size: 12px; }
+.app-container:has(.main-dashboard) .inspection-search-field { min-height: 36px; border-radius: 6px; }
+.app-container:has(.main-dashboard) .inspection-search-field:focus-within { border-color: #7b9db5; box-shadow: 0 0 0 2px rgba(48, 111, 153, .12); }
+.app-container:has(.main-dashboard) .inspection-list-tools { gap: 10px; padding: 10px 18px; border-top-color: #eef1f2; }
+.app-container:has(.main-dashboard) .filter-chips button { min-height: 32px; border-radius: 6px; }
+.app-container:has(.main-dashboard) .filter-chips button.active { border-color: #cbd3d8; color: #182129; background: #eef1f3; }
+.app-container:has(.main-dashboard) .inspection-sort-tools label { color: #4d5963; font-size: 12px; }
+.app-container:has(.main-dashboard) .inspection-sort-tools select { border-radius: 6px; }
+.app-container:has(.main-dashboard) .inspection-table-head {
+  min-height: 38px;
+  border-top: 0;
+  border-bottom-color: #e9edef;
+  background: #fff;
+  color: #535f68;
+  font-size: 12px;
+  font-weight: 500;
+}
+.app-container:has(.main-dashboard) .inspection-table-row { min-height: 82px; color: #182129; }
+.app-container:has(.main-dashboard) .inspection-table-row:hover { background: #f7f9fa; }
+.app-container:has(.main-dashboard) .inspection-table-row:focus-visible { position: relative; z-index: 1; outline: 2px solid #306f99; outline-offset: -2px; }
+.app-container:has(.main-dashboard) .inspection-row-name strong { color: #151c22; font-weight: 600; }
+.app-container:has(.main-dashboard) .inspection-row-name small,
+.app-container:has(.main-dashboard) .inspection-row-date { color: #4f5b65; }
+.app-container:has(.main-dashboard) .inspection-type-tag { border-radius: 4px; color: #3f4b55; background: #edf0f2; font-weight: 500; }
+.app-container:has(.main-dashboard) .inspection-type-tag.urgent { color: #8d2724; background: #faecea; }
+.app-container:has(.main-dashboard) .mini-severity-counts { gap: 4px; font-size: 10px !important; }
+.app-container:has(.main-dashboard) .mini-severity-counts i { padding: 1px 4px; border-radius: 3px; font-size: 10px; }
+.app-container:has(.main-dashboard) .inspection-stage-tag { border-radius: 4px; font-size: 11px; font-weight: 500; }
+.app-container:has(.main-dashboard) .inspection-table-row .connection-status { min-height: 26px; padding: 0 8px; font-size: 11px; font-weight: 500; }
+
+/* 관로 검사 구간은 길이 범위를 직접 읽는 값으로 간결하게 표시합니다. */
+.app-container:has(.main-dashboard) .inspection-row-range { display: block; color: #3d4851; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) { padding: 18px 18px 32px; }
+  .app-container:has(.main-dashboard) .home-summary-grid { grid-template-columns: 1fr; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 74px; padding: 11px 15px; }
+  .app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-top: 1px solid #e9edef; border-left: 0; }
+  .app-container:has(.main-dashboard) .inspection-list-tools { padding: 10px 14px; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools label { flex: 0 0 auto; }
+  .app-container:has(.main-dashboard) .inspection-sort-tools select { width: auto; min-width: 96px; }
+}
+
+
+
+/* 목록의 체크 선택과 상세 열기 동작을 분리해 여러 검사를 안전하게 관리합니다. */
+.inspection-filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.inspection-selection-controls { display: inline-flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid #e2e6e9; }
+.inspection-selection-toggle { min-height: 30px; margin-left: 3px; padding: 0 9px; border: 1px solid #d6dde2; border-radius: 5px; color: #59636e; background: #fff; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; }
+.inspection-selection-toggle:hover,
+.inspection-selection-toggle.active { border-color: #aebbc4; color: #24323b; background: #f2f5f6; }
+.inspection-selection-actions { display: inline-flex; align-items: center; gap: 7px; }
+.inspection-selection-actions small { color: #59636e; font-size: 11px; white-space: nowrap; }
+.inspection-delete-button { min-height: 30px; padding: 0 10px; border: 1px solid #e4c7c5; border-radius: 5px; color: #9d302b; background: #fff; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.inspection-delete-button:hover:not(:disabled) { border-color: #c9827e; background: #fff7f6; }
+.inspection-delete-button:disabled { border-color: #e2e5e8; color: #9aa3aa; background: #f7f8f9; cursor: not-allowed; }
+.inspection-name-heading { display: flex; align-items: center; gap: 10px; }
+.inspection-name-heading.is-selectable { gap: 10px; }
+.inspection-name-heading label,
+.inspection-row-select { display: inline-flex; flex: 0 0 16px; align-items: center; justify-content: center; cursor: pointer; }
+.inspection-name-heading input,
+.inspection-row-select input { width: 15px; height: 15px; margin: 0; accent-color: #315f89; cursor: pointer; }
+.inspection-table-row { cursor: default; }
+.inspection-table-row.is-selected { background: #f5f8fa; }
+.inspection-table-row:hover { background: #f7f9fa; }
+.inspection-table-row .inspection-row-name.is-selectable { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; }
+.inspection-row-meta-group,
+.inspection-row-range-group,
+.inspection-row-summary-group,
+.inspection-row-status-group { display: contents; }
+.inspection-row-open { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.inspection-row-open:hover strong { color: #315f89; }
+.inspection-row-open:focus-visible { border-radius: 3px; outline: 2px solid #7b9db5; outline-offset: 3px; }
+.inspection-row-open { text-decoration: none; }
+
+/* 데스크톱 행의 각 값을 머리글 열에 고정해 칸 밀림과 세로 어긋남을 막습니다. */
+@media (min-width: 1025px) {
+  .app-container:has(.main-dashboard) .inspection-row-name { grid-column: 1; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-date { grid-column: 2; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-range { grid-column: 3; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-assignee { grid-column: 4; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-robot { grid-column: 5; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-count { grid-column: 6; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-stage-tag { grid-column: 7; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-table-row .connection-status,
+  .app-container:has(.main-dashboard) .inspection-connection-unused { grid-column: 8; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-list-chevron { grid-column: 9; grid-row: 1; }
+}
+
+@media (max-width: 520px) {
+  .inspection-selection-controls { padding-left: 9px; }
+}
+
+/* 보조 조건은 접어서 기본 조작줄을 가볍게 하고, 적용 중인 조건 수는 토글에 남깁니다. */
+.inspection-list-quick-tools { display: flex; align-items: center; gap: 9px; }
+.inspection-sort-control { display: flex; align-items: center; gap: 6px; color: #4d5963; font-size: 11px; white-space: nowrap; }
+/* 기본 메뉴 폭을 유지하고 화살표 자리와 글자 크기를 다듬어 선택 문구가 겹치지 않게 합니다. */
+.inspection-sort-control select { height: 36px; padding: 0 24px 0 8px; appearance: none; border: 1px solid #d9dfe4; border-radius: 6px; color: #34404a; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' viewBox='0 0 8 6' fill='none'%3E%3Cpath d='m1 1 3 3 3-3' stroke='%2359656e' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 15px center; font-family: inherit; font-size: 10px; }
+.advanced-filter-toggle { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid #d9dfe4; border-radius: 6px; color: #59636e; background: #fff; font: inherit; font-size: 11px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.advanced-filter-toggle:hover,
+.advanced-filter-toggle.active { border-color: #aab8c1; background: #f7f9fa; }
+.advanced-filter-toggle > span { display: inline-grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border-radius: 9px; color: #264a63; background: #e5edf2; font-size: 10px; font-variant-numeric: tabular-nums; }
+.advanced-filter-toggle > i { color: #66727b; font-size: 14px; font-style: normal; line-height: 1; }
+.inspection-advanced-filter-panel { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid #edf0f2; border-bottom: 1px solid #edf0f2; background: #fafbfc; }
+.inspection-advanced-filter-heading { display: flex; align-items: center; justify-content: space-between; color: #59636e; font-size: 11px; font-weight: 600; }
+.inspection-advanced-filter-heading button { padding: 2px 0; border: 0; color: #536d7d; background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.inspection-advanced-filter-heading button:hover { color: #243d4c; text-decoration: underline; }
+.inspection-advanced-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 10px; }
+.inspection-advanced-filter-grid label { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #59636e; font-size: 11px; }
+.inspection-advanced-filter-grid select { width: 100%; min-width: 0; height: 36px; padding: 0 28px 0 10px; border: 1px solid #d9dfe4; border-radius: 6px; color: #34404a; background-color: #fff; font-family: inherit; font-size: 12px; }
+.inspection-advanced-filter-grid select:focus-visible,
+.inspection-sort-control select:focus-visible { outline: 2px solid #7898ad; outline-offset: 2px; }
+
+/* 상태·유형 배지는 작은 글자에서도 명도 대비가 선명하도록 텍스트와 바탕을 조정합니다. */
+.inspection-type-tag { color: #34404a; background: #e4e9ed; }
+.inspection-type-tag.urgent { color: #8f1d1d; background: #f8e4e1; }
+.inspection-list-chevron { display: grid; width: 28px; height: 32px; place-items: center; padding: 0; border: 0; color: #59636e; background: transparent; font-family: inherit; font-size: 21px; text-decoration: none; cursor: pointer; }
+.inspection-list-chevron:hover { color: #243d4c; }
+
+/* 태블릿 포인터에서 자주 쓰는 필터와 목록 이동 조작을 넓은 터치 영역으로 맞춥니다. */
+@media (min-width: 601px) and (max-width: 1280px) {
+  .app-container:has(.main-dashboard) .filter-chips button,
+  .app-container:has(.main-dashboard) .inspection-selection-toggle,
+  .app-container:has(.main-dashboard) .inspection-sort-control select,
+  .app-container:has(.main-dashboard) .advanced-filter-toggle,
+  .app-container:has(.main-dashboard) .inspection-list-chevron { min-height: 44px; }
+  .app-container:has(.main-dashboard) .inspection-list-chevron { width: 44px; }
+  .app-container:has(.main-dashboard) .inspection-search-field { min-height: 44px; }
+  .app-container:has(.main-dashboard) .inspection-search-field input { font-size: 16px; }
+}
+
+@media (max-width: 900px) {
+  .inspection-advanced-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .inspection-list-quick-tools { width: 100%; justify-content: space-between; }
+  .inspection-filter-actions { width: 100%; justify-content: space-between; }
+  .inspection-advanced-filter-panel { padding: 12px 14px; }
+}
+@media (max-width: 520px) {
+  .inspection-advanced-filter-grid { grid-template-columns: 1fr; }
+  .inspection-selection-controls { border-left: 0; padding-left: 0; }
+  .inspection-list-quick-tools { flex-wrap: wrap; }
+}
+
+/* 대형 화면에서는 좌우 공간을 활용하고 표와 요약의 높이도 조금 여유롭게 둡니다. */
+@media (min-width: 1400px) {
+  .app-container:has(.main-dashboard) {
+    max-width: 1560px;
+    padding: 28px 40px 36px;
+  }
+  .app-container:has(.main-dashboard) .main-dashboard { gap: 24px; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 108px; padding: 16px 24px; }
+  .app-container:has(.main-dashboard) .inspection-table-row { min-height: 92px; }
+}
+
+/* 태블릿 폭에서는 열이 잘리는 넓은 표 대신 읽기 쉬운 2열 검사 카드로 전환합니다. */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-container:has(.main-dashboard) .inspection-table-head { display: none; }
+  .app-container:has(.main-dashboard) .inspection-table-scroll,
+  .app-container:has(.main-dashboard) .inspection-table-body { overflow: visible; }
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    gap: 10px 18px;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px 18px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-name { grid-column: 1 / -1; grid-row: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-meta-group,
+  .app-container:has(.main-dashboard) .inspection-row-range-group { display: flex; min-width: 0; flex-direction: column; justify-content: center; gap: 6px; }
+  .app-container:has(.main-dashboard) .inspection-row-meta-group { grid-column: 1; grid-row: 2; }
+  .app-container:has(.main-dashboard) .inspection-row-range-group { grid-column: 2; grid-row: 2; }
+  .app-container:has(.main-dashboard) .inspection-row-summary-group { display: flex; min-width: 0; grid-column: 1 / -1; grid-row: 3; align-items: center; justify-content: space-between; gap: 12px; }
+  .app-container:has(.main-dashboard) .inspection-row-count { flex-direction: row; align-items: center; gap: 8px; }
+  .app-container:has(.main-dashboard) .inspection-row-status-group { display: flex; align-items: center; gap: 8px; }
+  .app-container:has(.main-dashboard) .inspection-list-chevron {
+    position: absolute;
+    top: 13px;
+    right: 12px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-open { padding-right: 32px; }
+}
+
+/* 태블릿 가로 폭에서는 열 간격과 최소 폭만 줄여 표를 한 화면에 맞춥니다. */
+@media (min-width: 1025px) and (max-width: 1399px) {
+  .app-container:has(.main-dashboard) .inspection-table-head,
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    grid-template-columns: minmax(180px, 1.65fr) minmax(118px, 1.1fr) minmax(95px, .9fr) minmax(80px, .75fr) minmax(74px, .7fr) minmax(116px, 1fr) minmax(75px, .7fr) minmax(84px, .8fr) 12px;
+    min-width: 0;
+    gap: 8px;
+  }
+  .app-container:has(.main-dashboard) .inspection-table-head { padding-right: 14px; padding-left: 14px; font-size: 11px; }
+  .app-container:has(.main-dashboard) .inspection-table-row { padding-right: 14px; padding-left: 14px; }
+}
+
+/* 모바일에서는 숨은 가로 스크롤이 생기지 않도록 검사 정보를 두 열 카드로 재배치합니다. */
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) .inspection-table-head { display: none; }
+  .app-container:has(.main-dashboard) .inspection-table-scroll,
+  .app-container:has(.main-dashboard) .inspection-table-body { overflow: visible; }
+  .app-container:has(.main-dashboard) .inspection-table-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px 14px;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-name { grid-column: 1 / -1; }
+  .app-container:has(.main-dashboard) .inspection-row-date,
+  .app-container:has(.main-dashboard) .inspection-row-assignee,
+  .app-container:has(.main-dashboard) .inspection-row-count { grid-column: 1; }
+  .app-container:has(.main-dashboard) .inspection-row-range,
+  .app-container:has(.main-dashboard) .inspection-row-robot,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-stage-tag,
+  .app-container:has(.main-dashboard) .inspection-table-row > .connection-status,
+  .app-container:has(.main-dashboard) .inspection-table-row > .inspection-connection-unused { grid-column: 2; justify-self: start; }
+  .app-container:has(.main-dashboard) .inspection-table-row .inspection-list-chevron {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-open { padding-right: 28px; }
+}
+
+/* 관로 단면을 제품 표식으로 사용하고, 요약 면과 목록 사이에 한 단계의 톤 차이를 둡니다. */
+.app-container:has(.main-dashboard) .main-header-brand {
+  align-items: center;
+  gap: 9px;
+}
+.brand-pipe-mark {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  overflow: visible;
+  color: #315f89;
+  stroke: currentColor;
+  stroke-width: 1.65;
+}
+.brand-pipe-mark-signal {
+  fill: currentColor;
+  stroke: none;
+}
+.app-container:has(.main-dashboard) .main-dashboard-heading h1 {
+  margin-top: 0;
+  font-size: clamp(30px, 2.35vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.app-container:has(.main-dashboard) .main-dashboard-heading p {
+  margin-top: 9px;
+  font-size: 15px;
+}
+.app-container:has(.main-dashboard) .home-summary-grid {
+  border-color: #d7e0e6;
+  background: #f3f7f9;
+}
+.app-container:has(.main-dashboard) .home-summary-card {
+  min-height: 112px;
+  gap: 7px;
+  padding: 15px 22px;
+}
+.app-container:has(.main-dashboard) .home-summary-card > span:first-child {
+  color: #4e5d68;
+  font-size: 13px;
+  font-weight: 550;
+}
+.app-container:has(.main-dashboard) .home-summary-card strong {
+  font-size: 30px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.app-container:has(.main-dashboard) .summary-subtext {
+  font-size: 12px;
+}
+.severity-meter {
+  display: flex;
+  width: min(100%, 220px);
+  height: 5px;
+  overflow: hidden;
+  gap: 2px;
+  border-radius: 3px;
+  background: #e3e8eb;
+}
+.severity-meter i { min-width: 0; }
+.severity-meter .high { background: #c84343; }
+.severity-meter .medium { background: #ba710e; }
+.severity-meter .low { background: #27784f; }
+.severity-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.severity-breakdown .high { color: #a83232; }
+.severity-breakdown .medium { color: #8d5509; }
+.severity-breakdown .low { color: #246744; }
+.app-container:has(.main-dashboard) .inspection-table-row .inspection-stage-tag,
+.app-container:has(.main-dashboard) .inspection-table-row .connection-status {
+  width: max-content;
+  max-width: 100%;
+  justify-self: center;
+}
+.app-container:has(.main-dashboard) .inspection-row-date,
+.app-container:has(.main-dashboard) .inspection-row-range,
+.app-container:has(.main-dashboard) .inspection-row-assignee,
+.app-container:has(.main-dashboard) .inspection-row-robot { font-size: 13px; }
+.app-container:has(.main-dashboard) .mini-severity-counts i { font-size: 11px; }
+.inspection-sort-control select { font-size: 11px; }
+
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 92px; }
+  .app-container:has(.main-dashboard) .main-dashboard-heading h1 { font-size: 29px; }
+}
+
+@media (min-width: 521px) and (max-width: 768px) {
+  .app-container:has(.main-dashboard) .home-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-top: 0; border-left: 1px solid #dfe6ea; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-width: 0; min-height: 100px; padding: 12px 13px; }
+  .app-container:has(.main-dashboard) .home-summary-card strong { font-size: 27px; }
+}
+
+@media (max-width: 700px) {
+  .app-container:has(.main-dashboard) .main-header-brand {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .app-container:has(.main-dashboard) .main-header-brand > span {
+    flex-basis: 100%;
+    padding-left: 30px;
+  }
+  .app-container:has(.main-dashboard) .main-dashboard-heading h1 { font-size: 27px; }
+  .app-container:has(.main-dashboard) .main-dashboard-heading p { font-size: 14px; }
+  .app-container:has(.main-dashboard) .home-summary-card { min-height: 84px; }
+}
+
+@media (max-width: 520px) {
+  .app-container:has(.main-dashboard) .home-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-container:has(.main-dashboard) .home-summary-card + .home-summary-card { border-top: 0; border-left: 1px solid #dfe6ea; }
+  .app-container:has(.main-dashboard) .home-summary-card:last-child { grid-column: 1 / -1; border-top: 1px solid #dfe6ea; border-left: 0; }
+}
+
+@media (max-width: 768px) {
+  .app-container:has(.main-dashboard) .inspection-row-summary-group {
+    display: flex;
+    min-width: 0;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .app-container:has(.main-dashboard) .inspection-row-count { flex-direction: row; align-items: center; gap: 8px; }
+  .app-container:has(.main-dashboard) .inspection-row-status-group { display: flex; align-items: center; gap: 7px; }
+  .app-container:has(.main-dashboard) .inspection-table-row .inspection-stage-tag,
+  .app-container:has(.main-dashboard) .inspection-table-row .connection-status,
+  .app-container:has(.main-dashboard) .inspection-table-row .inspection-connection-unused {
+    grid-column: auto;
+    justify-self: start;
+  }
+}
+
+/* 태블릿에서는 관련 조작과 검사 정보를 가까이 모아 시선 이동을 줄입니다. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .app-container:has(.main-dashboard) .inspection-table-row { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
+}
+@media (min-width: 601px) and (max-width: 768px) {
+  .inspection-list-quick-tools, .inspection-filter-actions { justify-content: flex-start; }
+  .app-container:has(.main-dashboard) .inspection-row-meta-group,
+  .app-container:has(.main-dashboard) .inspection-row-range-group { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+  .app-container:has(.main-dashboard) .inspection-row-meta-group { grid-column: 1; grid-row: 2; }
+  .app-container:has(.main-dashboard) .inspection-row-range-group { grid-column: 2; grid-row: 2; }
+  .app-container:has(.main-dashboard) .inspection-row-summary-group { grid-row: 3; }
+}

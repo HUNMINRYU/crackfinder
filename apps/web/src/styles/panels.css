@@ -1,0 +1,710 @@
+/* 검사 상세의 카메라, 검사 요약과 주요 결함 패널 및 반응형 배치를 관리합니다. */
+.side-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.right-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.side-panel-card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-line);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.side-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.live-tag {
+  font-size: 11px;
+  color: var(--accent-green);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.camera-screen {
+  background: #0f0f11;
+  border-radius: var(--radius-md);
+  height: 170px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 11px;
+  border: 1px solid #222;
+}
+
+.camera-view-wrap {
+  position: relative;
+}
+
+.camera-expand-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: #fff;
+  background: rgba(20, 20, 22, 0.72);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.camera-expand-button:hover {
+  background: rgba(20, 20, 22, 0.92);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.camera-label {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  color: #8b95a1;
+  font-size: 10px;
+}
+
+.camera-label strong {
+  color: #fff;
+  font-size: 11px;
+}
+
+.camera-timestamp {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  color: #8b95a1;
+  font-size: 10px;
+}
+
+.camera-placeholder {
+  color: #555;
+}
+
+.camera-screen-expanded {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  font-size: 16px;
+}
+
+.camera-screen-expanded .camera-label {
+  top: 24px;
+  left: 28px;
+  font-size: 14px;
+}
+
+.camera-screen-expanded .camera-label strong {
+  font-size: 16px;
+}
+
+.camera-screen-expanded .camera-timestamp {
+  right: 28px;
+  bottom: 24px;
+  font-size: 14px;
+}
+.stats-2x2-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border-line);
+  border: 1px solid var(--border-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.stat-cell-box {
+  background: var(--bg-surface);
+  padding: 16px;
+}
+
+.stat-cell-box .title {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.stat-cell-box .val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.count-pill {
+  background: #f1f3f5;
+  color: var(--text-primary);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.defect-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.defect-row-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--border-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background: #fff;
+  transition: all 0.15s ease;
+}
+
+.defect-row-item:hover {
+  border-color: var(--text-secondary);
+  background: #fafafc;
+}
+
+.circle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 12px;
+}
+
+.defect-meta-col {
+  flex: 1;
+}
+
+.defect-meta-col h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.defect-meta-col p {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.risk-tag {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+.risk-tag.High { background: var(--accent-red-bg); color: var(--accent-red); }
+.risk-tag.Medium { background: var(--accent-orange-bg); color: var(--accent-orange); }
+.risk-tag.Low { background: var(--accent-green-bg); color: var(--accent-green); }
+.severity-total { color: #202a31; font-size: 25px; font-weight: 750; line-height: 1.1; }
+.severity-total small { margin-left: 3px; font-size: 12px; }
+.severity-stack { display: flex; height: 6px; overflow: hidden; border-radius: 99px; background: #e7ebee; }
+.severity-stack i.high { background: #d9484d; }
+.severity-stack i.medium { background: #d97706; }
+.severity-stack i.low { background: #16804a; }
+.severity-counts { gap: 8px; font-size: 9px; }
+.severity-counts .high { color: #a42a23; }
+.severity-counts .medium { color: #9a4b00; }
+.severity-counts .low { color: #087443; }
+.camera-spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: camera-spin .8s linear infinite; }
+@keyframes camera-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .camera-spinner { animation: none; } }
+.camera-reconnect-button { margin-top: 5px; padding: 5px 10px; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; color: white; background: rgba(15,20,24,.6); font-size: 11px; cursor: pointer; }
+.defects-empty-state { padding: 18px 10px; color: #59636e; text-align: center; font-size: 12px; }
+@media print { .defect-detail-button,
+.camera-reconnect-button { display:none !important; } }
+
+.side-panel-header {
+  margin-bottom: 17px;
+  font-size: 14px;
+}
+
+.side-panel-title {
+  gap: 9px;
+}
+
+.side-panel-title .dashboard-icon {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+}
+
+.side-panel-header .connection-status {
+  min-height: 28px;
+}
+
+.camera-screen {
+  height: 190px;
+  border-color: #262a2d;
+  border-radius: 10px;
+  background: #141a1d;
+}
+
+.camera-screen::before,
+.camera-screen::after {
+  position: absolute;
+  left: 50%;
+  width: 46%;
+  height: 130%;
+  border: 1px solid rgba(166, 195, 205, 0.16);
+  border-radius: 50%;
+  content: "";
+  transform: translate(-50%, -12%);
+}
+
+.camera-screen::after {
+  width: 30%;
+  border-color: rgba(166, 195, 205, 0.22);
+}
+
+.camera-screen-connecting {
+  box-shadow: none;
+}
+
+.camera-screen-offline {
+  filter: saturate(0.55);
+}
+
+.camera-label,
+.camera-timestamp {
+  z-index: 1;
+}
+
+.camera-label {
+  top: 13px;
+  left: 15px;
+  color: #c1cbd0;
+  font-size: 11px;
+}
+
+.camera-label strong {
+  font-size: 13px;
+}
+
+.camera-timestamp {
+  color: #c1cbd0;
+  font-size: 10px;
+}
+
+.camera-stream-placeholder {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  color: #d0d9dd;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.camera-stream-placeholder .dashboard-icon {
+  width: 25px;
+  height: 25px;
+  flex-basis: 25px;
+  color: #aebdc4;
+}
+
+.camera-screen-expanded .camera-label { top: 24px; left: 28px; font-size: 14px; }
+.camera-screen-expanded .camera-label strong { font-size: 16px; }
+.camera-screen-expanded .camera-timestamp { right: 28px; bottom: 24px; font-size: 14px; }
+.camera-screen-expanded .camera-stream-placeholder { font-size: 18px; }
+
+.stats-2x2-grid {
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.stat-cell-box {
+  min-height: 86px;
+  padding: 14px 15px;
+  border: 1px solid var(--border-line);
+  border-radius: 10px;
+}
+
+.stat-cell-box .title {
+  color: #59636e;
+  font-size: 12px;
+}
+
+.stat-cell-box .val {
+  font-size: 21px;
+}
+
+.severity-stat-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.severity-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.severity-counts .high { color: #bb2930; }
+.severity-counts .medium { color: #995b06; }
+.severity-counts .low { color: #146b3f; }
+
+.defect-cards-list {
+  gap: 10px;
+}
+
+.defect-row-item {
+  min-height: 72px;
+  gap: 12px;
+  padding: 11px 12px;
+  border-color: #e1e5e9;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.defect-row-item:hover {
+  border-color: #aab5bd;
+  background: #f8fafb;
+  box-shadow: 0 3px 10px rgba(31, 45, 54, 0.07);
+  transform: translateY(-1px);
+}
+
+.defect-row-item.is-selected {
+  border-color: #6091d7;
+  background: #f2f7ff;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.defect-thumbnail {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 48px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 50% 50%, #657078 0 13%, #283136 14% 38%, #151a1d 39% 62%, #343d42 63% 68%, #111517 69%);
+}
+
+.defect-thumbnail::before,
+.defect-thumbnail::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(18deg, transparent 0 7px, rgba(214, 226, 229, 0.1) 7px 8px);
+  content: "";
+}
+
+.defect-thumbnail span {
+  position: absolute;
+  z-index: 1;
+  top: 22px;
+  left: 25px;
+  width: 15px;
+  height: 3px;
+  border-radius: 3px;
+  background: #ef4444;
+  box-shadow: 0 0 9px rgba(239, 68, 68, 0.8);
+  transform: rotate(-28deg);
+}
+
+.defect-thumbnail.medium span { background: #f59e0b; box-shadow: 0 0 9px rgba(245, 158, 11, 0.7); }
+.defect-thumbnail.low span { background: #22a06b; box-shadow: 0 0 9px rgba(34, 160, 107, 0.7); }
+
+.defect-meta-col h4 {
+  font-size: 13px;
+}
+
+.defect-meta-col p {
+  color: #59636e;
+  font-size: 11px;
+}
+
+.circle-dot { display: none; }
+
+.risk-tag {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.risk-tag.high { background: #fff0ef; color: #b42318; }
+.risk-tag.medium { background: #fff5e6; color: #995b06; }
+.risk-tag.low { background: #e7f5ec; color: #146b3f; }
+
+.defect-detail-button {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border: 1px solid #d5dbe1;
+  border-radius: 7px;
+  background: #fff;
+  color: #46515b;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.defect-detail-button:hover {
+  border-color: #9aa7b2;
+  color: #191f28;
+}
+
+@media (max-width: 900px) {
+
+  .right-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .right-sidebar > .side-panel-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+
+  .right-sidebar {
+    display: flex;
+    gap: 16px;
+  }
+
+  .side-panel-card {
+    padding: 17px;
+  }
+
+  .defect-row-item {
+    gap: 9px;
+    padding: 9px;
+  }
+
+  .defect-thumbnail {
+    width: 46px;
+    height: 42px;
+    flex-basis: 46px;
+  }
+
+  .defect-detail-button {
+    padding: 6px;
+    font-size: 10px;
+  }
+}
+.defect-row-item { width: 100%; font-family: inherit; text-align: left; appearance: none; }
+.defect-thumbnail { filter: brightness(1.35) saturate(.86); }
+.defect-thumbnail::after { inset: 10px 14px; border: 1px solid rgba(255,255,255,.76); background: transparent; content: ""; }
+.side-panel-header > .connection-status { appearance: none; font-family: inherit; cursor: pointer; }
+.camera-view-wrap .camera-expand-button { border: 1px solid #bfc9cf; color: #34404a; background: #fff; }
+.camera-view-wrap .camera-expand-button:hover { border-color: #87949b; color: #1f2b33; background: #f5f7f8; }
+.right-sidebar .stats-2x2-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.right-sidebar .inspection-summary-grid { display: flex; flex-direction: column; gap: 8px; }
+.right-sidebar .inspection-summary-primary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); overflow: hidden; border: 1px solid var(--border-line); border-radius: 10px; background: var(--bg-surface); }
+.right-sidebar .inspection-summary-primary .summary-primary-stat { display: flex; min-width: 0; min-height: 72px; flex-direction: column; justify-content: center; gap: 7px; padding: 10px 9px; border: 0; border-radius: 0; background: transparent; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat + .summary-primary-stat { border-left: 1px solid var(--border-line); }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .title { margin: 0; font-size: 11px; line-height: 1.25; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .val { font-size: 20px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right-sidebar .inspection-summary-primary .summary-primary-stat .val small { margin-left: 3px; color: #59636e; font-size: 11px; font-weight: 550; letter-spacing: 0; }
+.right-sidebar .stat-cell-box { padding: 12px 10px; min-width: 0; }
+.right-sidebar .stat-cell-box .val { font-size: 19px; white-space: nowrap; }
+.right-sidebar .severity-stat-cell { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+.right-sidebar .severity-stat-cell .severity-stack, .right-sidebar .severity-stat-cell .severity-counts { grid-column: 1 / -1; }
+.right-sidebar .severity-counts { flex-wrap: nowrap; justify-content: space-between; white-space: nowrap; }
+.defect-meta-col { min-width: 0; flex: 1; }
+.defect-meta-col p, .defect-meta-col > small { display: block; color: #59636e; font-size: 11px; font-weight: 400; line-height: 1.5; }
+.defect-status-col { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 6px; align-self: flex-start; }
+.defect-meta-col .defect-detail-button { margin-top: 5px; }
+.defects-panel-card { display: flex; flex-direction: column; max-height: 220px; }
+.defects-panel-card .side-panel-header { flex: 0 0 auto; }
+.defects-panel-card .defect-cards-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.defects-panel-card .defect-row-item { flex-shrink: 0; }
+.camera-view-wrap .camera-expand-button { color: #f1f5f7; background: rgba(18,22,25,.7); border-color: rgba(224,234,238,.36); backdrop-filter: blur(6px); }
+.camera-view-wrap .camera-expand-button:hover { color: #fff; background: rgba(18,22,25,.9); border-color: rgba(224,234,238,.6); }
+@media (max-width: 700px) {
+  .right-sidebar .stat-cell-box .val { font-size: 17px; }
+}
+
+/* 세 정보를 반복 카드로 쪼개지 않고 한 테두리 안의 구획으로 읽게 합니다. */
+.app-container:has(.dashboard-main-grid) .right-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #dfe4e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid #edf0f2;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+.app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:last-child { border-bottom: 0; }
+.app-container:has(.dashboard-main-grid) .side-panel-header { margin-bottom: 10px; font-size: 14px; }
+.app-container:has(.dashboard-main-grid) .side-panel-title { gap: 8px; }
+.app-container:has(.dashboard-main-grid) .side-panel-title .dashboard-icon { width: 17px; height: 17px; flex-basis: 17px; color: #58636d; }
+.app-container:has(.dashboard-main-grid) .side-panel-header .connection-status { min-height: 26px; font-size: 11px; font-weight: 500; }
+.app-container:has(.dashboard-main-grid) .camera-screen { height: 154px; border-radius: 6px; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell { min-height: 0; gap: 7px; padding: 0; border: 0; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .title { margin: 0; color: #58636d; font-size: 12px; font-weight: 400; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .severity-stack { height: 5px; border-radius: 2px; }
+.app-container:has(.dashboard-main-grid) .severity-stat-cell .severity-counts { gap: 8px; font-size: 11px; font-weight: 500; }
+
+/* 대기 결함 세 건만 요약하고 전체 목록은 검토 팝업에서 처리합니다. */
+.app-container:has(.dashboard-main-grid) .defects-panel-card { max-height: none; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .side-panel-header { margin-bottom: 6px; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-cards-list { max-height: none; overflow: visible; gap: 0; }
+.defect-attention-summary { margin: 0 0 8px; color: #59636e; font-size: 11px; }
+.defect-review-open { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-top: 10px; padding: 0 10px; border: 1px solid #d5dce1; border-radius: 5px; color: #34404a; background: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.defect-review-open:hover { background: #f5f7f8; }
+.defect-review-open:focus-visible { outline: 2px solid #7195b7; outline-offset: 2px; }
+.defect-review-open > span { color: #64717a; font-size: 11px; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 58px;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #eef1f2;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item:last-child { border-bottom: 0; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item:hover { background: #f8fafb; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item.is-selected { background: #f2f5f7; box-shadow: inset 2px 0 #306f99; }
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-select {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-select:focus-visible { outline: 2px solid #306f99; outline-offset: -2px; }
+.defect-severity-mark { width: 3px; min-height: 34px; flex: 0 0 3px; border-radius: 2px; background: #8b9298; }
+.defect-severity-mark.high { background: #c83c3c; }
+.defect-severity-mark.medium { background: #a96514; }
+.defect-severity-mark.low { background: #557b62; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col strong { color: #182129; font-size: 13px; font-weight: 600; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col > span,
+.app-container:has(.dashboard-main-grid) .defect-meta-col > small { color: #58636d; font-size: 13px; line-height: 1.4; }
+.app-container:has(.dashboard-main-grid) .defect-status-col { gap: 4px; }
+.app-container:has(.dashboard-main-grid) .risk-tag { padding: 3px 7px; border-radius: 4px; font-size: 11px; }
+.app-container:has(.dashboard-main-grid) .defect-detail-button { min-height: 32px; align-self: flex-start; margin: 0 0 7px 12px; border-radius: 4px; }
+.app-container:has(.dashboard-main-grid) .defects-empty-state { padding: 16px 4px; text-align: left; }
+@media (max-width: 900px) {
+  /* 한 열로 바뀐 태블릿 화면에서는 시작 정렬 때문에 줄어든 사이드 패널을 넓히고, 카메라와 요약을 나란히 둡니다. */
+  .app-container:has(.dashboard-main-grid) .right-sidebar {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 12px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card {
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #dfe4e7;
+    border-radius: 8px;
+  }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .defects-panel-card { grid-column: 1 / -1; }
+  .app-container:has(.dashboard-main-grid) .camera-view-wrap,
+.app-container:has(.dashboard-main-grid) .camera-screen { width: 100%; min-width: 0; }
+  .app-container:has(.dashboard-main-grid) .camera-screen { height: 190px; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:nth-child(2) { display: flex; flex-direction: column; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:nth-child(2) .inspection-summary-grid { flex: 1; justify-content: space-between; }
+  .app-container:has(.dashboard-main-grid) .defects-panel-card .defect-cards-list { max-height: none; }
+}
+
+/* 태블릿에서는 검사 상태 조작과 등록 폼을 넓게 눌러 쓸 수 있도록 높이와 입력 글자 크기를 키웁니다. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .app-container:has(.dashboard-main-grid) .defects-panel-card .defect-detail-button { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  .app-container:has(.dashboard-main-grid) .right-sidebar { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card { padding: 13px 14px; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .defects-panel-card { grid-column: auto; }
+  .app-container:has(.dashboard-main-grid) .camera-screen { height: 148px; }
+  .app-container:has(.dashboard-main-grid) .defect-row-item { gap: 7px; }
+}
+
+/* 큰 화면에서는 관로 뷰어와 정보 패널의 높이를 맞춰 하단의 빈 띠를 줄입니다. */
+@media (min-width: 901px) {
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card { padding-top: 20px; padding-bottom: 20px; }
+  .app-container:has(.dashboard-main-grid) .camera-screen { height: 168px; }
+  .app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item { padding-top: 12px; padding-bottom: 12px; }
+}
+.app-container:has(.dashboard-main-grid) .defects-panel-card .defect-row-item.is-selected {
+  background: #f8fafb;
+  box-shadow: inset 2px 0 #71808c;
+}
+
+/* 연결 대기 카메라는 실제 터널 단면 선과 연결 상태를 중심에 둡니다. */
+.app-container:has(.dashboard-main-grid) .defect-meta-col h4 { font-size: 14px; }
+.app-container:has(.dashboard-main-grid) .defect-meta-col p,
+.app-container:has(.dashboard-main-grid) .defect-meta-col > small { font-size: 12px; }
+.app-container:has(.dashboard-main-grid) .risk-tag { font-size: 12px; }
+.app-container:has(.dashboard-main-grid) .side-panel-header .connection-status { font-size: 12px; }
+
+/* 선택한 결함은 뷰어 마커와 같은 심각도 색의 옅은 면으로 구분합니다. */
+.app-container:has(.dashboard-main-grid) .defect-row-item.is-selected.severity-high {
+  background: #fff7f6;
+  box-shadow: inset 2px 0 #c84343;
+}
+.app-container:has(.dashboard-main-grid) .defect-row-item.is-selected.severity-medium {
+  background: #fff9f0;
+  box-shadow: inset 2px 0 #ba710e;
+}
+.app-container:has(.dashboard-main-grid) .defect-row-item.is-selected.severity-low {
+  background: #f4f8f5;
+  box-shadow: inset 2px 0 #27784f;
+}
+
+@media (max-width: 900px) {
+  /* 같은 높이의 카메라·요약 칸 안에서 요약 내용을 위로 모아 중간 공백을 없앱니다. */
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:nth-child(2) { display: block; }
+  .app-container:has(.dashboard-main-grid) .right-sidebar > .side-panel-card:nth-child(2) .inspection-summary-grid {
+    flex: initial;
+    justify-content: flex-start;
+  }
+}
