@@ -1,6 +1,6 @@
 # CrackFinder 웹 프론트엔드
 
-React, TypeScript, Vite, React Three Fiber로 만든 관로 검사 대시보드입니다. 현재 검사·결함 데이터와 상태 변경은 `src/mockData.ts` 및 화면 내부 상태로 동작하며 백엔드 API와 연결되지 않습니다.
+React, TypeScript, Vite, React Three Fiber로 만든 관로 검사 대시보드입니다. 검사·결함·판정 데이터는 백엔드 API(`src/api/crackfinder.ts`)에서 받아 오고 변경도 API에 저장합니다.
 
 ## 실행
 
@@ -24,4 +24,5 @@ npm --prefix apps/web run build
 
 ## 연결 범위
 
-현재 데이터는 브라우저 안에서만 유지됩니다. 세션 저장소의 데이터는 탭을 닫으면 사라질 수 있으며 다른 기기와 공유되지 않습니다. 로봇·카메라 스트림, 실제 점군, AI 추론 및 백엔드 저장 기능은 연결되어 있지 않습니다. 관로 형상과 결함 위치는 화면 흐름을 확인하기 위한 목업입니다.
+API(`uv run uvicorn apps.api.main:app --port 8000`)를 먼저 실행합니다. 예시 데이터는 `uv run python -m apps.edge.seed_demo`로 넣습니다. 다른 주소의 API는 `VITE_API_URL`로 지정합니다.
+카메라 칸은 로봇이 마지막으로 올린 사진이며 실시간 영상 스트림이 아닙니다. 연결 기준과 아직 목업인 부분은 저장소 루트 `설명서.md`의 ‘백엔드 연결’ 절에 있습니다.

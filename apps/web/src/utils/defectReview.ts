@@ -1,5 +1,5 @@
 /** 검토 상태와 결함 표시 기준을 목록·팝업·뷰어에서 함께 사용합니다. */
-import type { DetectionEvent } from '../components/DetectionLogPanel';
+import type { Decision, DetectionEvent } from '../components/DetectionLogPanel';
 
 export const REVIEW_STATUSES = ['미검토', '확인됨', '오탐', '보수 필요', '보수 완료'] as const;
 export type ReviewStatus = typeof REVIEW_STATUSES[number];
@@ -7,35 +7,14 @@ export type ReviewFilter = '전체' | ReviewStatus;
 export const REVIEW_TONES: Record<ReviewStatus, string> = {
   미검토: 'pending', 확인됨: 'confirmed', 오탐: 'false-positive', '보수 필요': 'repair-needed', '보수 완료': 'repair-complete',
 };
-const REVIEW_STORAGE_KEY = 'crackfinder-defect-reviews';
-
-// 목업에서도 같은 탭을 새로고침하면 판정과 메모를 이어서 확인할 수 있게 합니다.
-export function restoreReviewEvents(initial: Record<string, DetectionEvent[]>): Record<string, DetectionEvent[]> {
-  try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(REVIEW_STORAGE_KEY) || '{}');
-    if (!saved || typeof saved !== 'object') return initial;
-    return Object.fromEntries(Object.entries(initial).map(([inspectionId, events]) => [inspectionId, events.map((event) => {
-      const entry = (saved as Record<string, unknown>)[event.event_id];
-      if (!entry || typeof entry !== 'object') return event;
-      const candidate = entry as { status?: unknown; note?: unknown };
-      if (!REVIEW_STATUSES.includes(candidate.status as ReviewStatus) || typeof candidate.note !== 'string') return event;
-      const status = candidate.status as ReviewStatus;
-      return { ...event, review_status: status, review: { decision: status === '미검토' ? 'pending' : status === '오탐' ? 'rejected' : 'confirmed', note: candidate.note } };
-    })]));
-  } catch { return initial; }
-}
-
-export function persistReviewEvents(eventsMap: Record<string, DetectionEvent[]>) {
-  try {
-    const reviews = Object.fromEntries(Object.values(eventsMap).flat().map((event) => [event.event_id, { status: getReviewStatus(event), note: event.review.note }]));
-    sessionStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(reviews));
-  } catch {
-    // 저장 공간이 제한된 환경에서도 열린 팝업의 검토 작업은 계속할 수 있습니다.
-  }
-}
+// 화면의 다섯 가지 검토 상태와 백엔드 판정 값을 서로 바꿉니다. 판정과 메모는 백엔드에 저장됩니다.
+export const STATUS_TO_DECISION: Record<ReviewStatus, Decision> = {
+  미검토: 'pending', 확인됨: 'confirmed', 오탐: 'rejected', '보수 필요': 'repair_needed', '보수 완료': 'repair_done',
+};
+export const DECISION_TO_STATUS = Object.fromEntries(Object.entries(STATUS_TO_DECISION).map(([status, decision]) => [decision, status])) as Record<Decision, ReviewStatus>;
 
 export function getReviewStatus(event: DetectionEvent): ReviewStatus {
-  return event.review_status ?? (event.review.decision === 'rejected' ? '오탐' : event.review.decision === 'confirmed' ? '확인됨' : '미검토');
+  return event.review_status ?? DECISION_TO_STATUS[event.review.decision];
 }
 
 // 오탐도 원본 기록은 남기되 실제 결함 수와 기본 뷰어에서는 제외합니다.
@@ -44,7 +23,11 @@ export function getVisibleDefects(events: DetectionEvent[]) {
 }
 
 export function getDefectLabel(classId: string) {
-  const names: Record<string, string> = { Crack: '균열', Leakage: '누수', '균열(Crack)': '균열', '누수(Leakage)': '누수', 'Surface Damage': '표면 손상' };
+  // AI 모델(AI Hub 하수관로 11종)의 클래스 코드를 한글 이름으로 보여줍니다.
+  const names: Record<string, string> = {
+    CR: '균열', SD: '표면 손상', BK: '파손', LP: '연결관 돌출', JF: '이음부 손상', JD: '이음부 단차', DS: '토사 퇴적', ETC: '기타 결함',
+    Crack: '균열', Leakage: '누수', '균열(Crack)': '균열', '누수(Leakage)': '누수', 'Surface Damage': '표면 손상',
+  };
   return names[classId] ?? classId;
 }
 

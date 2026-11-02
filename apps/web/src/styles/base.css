@@ -306,3 +306,13 @@ span.connection-status { cursor: default; }
 .inspection-stage-tag.complete { color: #1d4e7c; background: #e2edf8; }
 /* 연결 완료와 검사 진행 중은 같은 초록 토큰을 사용해 상태 표현을 통일합니다. */
 .connection-status.live { color: #075b39; background: #dff2e8; }
+
+/* 백엔드 연결·저장 실패 알림과 첫 로딩 문구입니다. */
+.backend-status-banner { margin: 12px 24px 0; padding: 10px 14px; border: 1px solid var(--danger, #d9383a); border-radius: 8px; background: color-mix(in srgb, var(--danger, #d9383a) 8%, transparent); color: var(--danger, #d9383a); font-size: 13px; }
+.backend-loading { padding: 48px 24px; text-align: center; color: var(--text-muted, #6b7280); }
+/* 카메라 칸에 최근 저장 사진을 꽉 채워 보여 줍니다. */
+.camera-screen-photo { position: relative; overflow: hidden; }
+.camera-latest-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera-screen-photo .camera-label, .camera-screen-photo .camera-timestamp { z-index: 1; text-shadow: 0 1px 2px rgba(0,0,0,.7); color: #fff; }
+.defect-workspace-image:has(img) { position: relative; overflow: hidden; }
+.defect-workspace-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

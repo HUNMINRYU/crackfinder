@@ -1,6 +1,7 @@
 /** 검사 정보, 관로 뷰어와 카메라·결함 검토 화면의 상태를 관리합니다. */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Inspection } from '../mockData';
+import type { LatestPhoto } from '../api/crackfinder';
 import type { DetectionEvent } from './DetectionLogPanel';
 import type { ViewerDefect } from './ThreeViewer';
 import { DashboardIcon, CameraViewport, type StreamStatus } from './DashboardIcons';
@@ -12,8 +13,8 @@ import { getReviewStatus, getVisibleDefects, countSeverities, getDefectLabel as 
 const ThreeViewer = lazy(() => import('./ThreeViewer'));
 type ExpandedView = 'pipeline' | 'camera' | null;
 type DefectLevel = 'high' | 'medium' | 'low';
-type Props = { currentInspection: Inspection; currentEvents: DetectionEvent[]; changeInspectionStatus: (status: Inspection['inspection_status']) => void; onSaveReview: (eventId: string, status: ReviewStatus, note: string) => Promise<void> };
-export default function InspectionDetail({ currentInspection, currentEvents, changeInspectionStatus, onSaveReview }: Props) {
+type Props = { currentInspection: Inspection; currentEvents: DetectionEvent[]; latestPhoto?: LatestPhoto; changeInspectionStatus: (status: Inspection['inspection_status']) => void; onSaveReview: (eventId: string, status: ReviewStatus, note: string) => Promise<void> };
+export default function InspectionDetail({ currentInspection, currentEvents, latestPhoto, changeInspectionStatus, onSaveReview }: Props) {
   const [reviewSession, setReviewSession] = useState<{ eventId?: string; filter: ReviewFilter } | null>(null);
   const closeReviewWorkspace = useCallback(() => setReviewSession(null), []);
   const [selectedDefectId, setSelectedDefectId] = useState<string | null>(null);
@@ -127,7 +128,7 @@ export default function InspectionDetail({ currentInspection, currentEvents, cha
               {currentInspection.inspection_status !== 'complete' && <span className={`connection-status ${streamStatus}`}><span className="connection-status-dot" />{streamStatusLabel[streamStatus]}</span>}
             </div>
             <div className="camera-view-wrap">
-              <CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} />
+              <CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} photo={latestPhoto} />
               <button className="view-action-button camera-expand-button" type="button" aria-label="카메라 뷰를 팝업으로 보기" title="팝업으로 보기" onClick={() => setExpandedView('camera')}>
                 <DashboardIcon name="expand" />
               </button>
@@ -213,7 +214,7 @@ export default function InspectionDetail({ currentInspection, currentEvents, cha
         onClose={closeExpandedView}
         recorded={currentInspection.inspection_status === 'complete'}
         pipeline={<Suspense fallback={<div className="viewer-loading-state">3D 뷰어를 불러오는 중…</div>}><ThreeViewer robotPositionM={currentInspection.inspection_status === 'in_progress' ? currentInspection.robot_position_m ?? null : null} defects={viewerDefects} selectedDefectId={selectedDefectId} onSelectDefect={setSelectedDefectId} pointCloudLoading={pointCloudLoading} rangeStartM={currentInspection.start_position_m} rangeEndM={currentInspection.end_position_m} /></Suspense>}
-        camera={<CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} expanded />}
+        camera={<CameraViewport date={currentInspection.date} status={streamStatus} recorded={currentInspection.inspection_status === 'complete'} photo={latestPhoto} expanded />}
       />}
       </>
   );

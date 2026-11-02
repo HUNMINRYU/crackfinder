@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import PhotoModal from './PhotoModal';
 
-export type Decision = 'pending' | 'confirmed' | 'rejected';
+export type Decision = 'pending' | 'confirmed' | 'rejected' | 'repair_needed' | 'repair_done';
 
 export type DetectionEvent = {
   event_id: string;
@@ -17,6 +17,8 @@ export type DetectionEvent = {
   review: { decision: Decision; note: string };
   review_status?: '미검토' | '확인됨' | '오탐' | '보수 필요' | '보수 완료';
   size?: { length_mm: number; width_mm: number };
+  // 결함을 찾은 원본 사진 주소입니다. 실제 촬영 사진을 분석한 결과에만 있습니다.
+  photo_url?: string;
 };
 
 interface Props {

@@ -1,7 +1,15 @@
 /** 관제 화면에서 공유하는 선 아이콘과 카메라 대기 화면입니다. */
 export type DashboardIconName = 'box' | 'calendar' | 'camera' | 'chart' | 'warning' | 'expand' | 'fullscreen' | 'pin' | 'ruler' | 'person' | 'robot';
 export type StreamStatus = 'live' | 'connecting' | 'offline';
-export function CameraViewport({ date, status, recorded = false, expanded = false }: { date: string; status: StreamStatus; recorded?: boolean; expanded?: boolean }) {
+export function CameraViewport({ date, status, recorded = false, expanded = false, photo }: { date: string; status: StreamStatus; recorded?: boolean; expanded?: boolean; photo?: { url: string; captured_at: string } }) {
+  // 실시간 영상 전송 전까지는 로봇이 마지막으로 올린 사진을 보여줍니다. 사진이 없으면 기존 대기 화면을 유지합니다.
+  if (photo) return (
+    <div className={`camera-screen camera-screen-live camera-screen-photo${expanded ? ' camera-screen-expanded' : ''}`}>
+      <img className="camera-latest-photo" src={photo.url} alt={`로봇이 마지막으로 저장한 관로 내부 사진 · ${new Date(photo.captured_at).toLocaleString('ko-KR', { hour12: false })}`} />
+      <div className="camera-label">카메라 01<br/><strong>최근 저장 사진</strong></div>
+      <div className="camera-timestamp">{new Date(photo.captured_at).toLocaleTimeString('ko-KR', { hour12: false })}</div>
+    </div>
+  );
   return (
     <div className={`camera-screen camera-screen-${status}${expanded ? ' camera-screen-expanded' : ''}`}>
       <div className="camera-label">

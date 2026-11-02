@@ -57,6 +57,14 @@ uv run uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 npm --prefix apps/web run dev
 ```
 
+**3D 대시보드 예시 데이터** (저장소 루트, 처음 한 번)
+
+```powershell
+uv run python -m apps.edge.seed_demo
+```
+
+웹은 API에서 검사·결함을 받아 3D 관로에 표시하고, 등록·상태·판정 변경을 API에 저장합니다. 자세한 연결 기준은 [설명서](설명서.md)의 ‘백엔드 연결’ 절에 있습니다.
+
 **터미널 3: 모의 이벤트 5개 전송** (저장소 루트)
 
 ```powershell
