@@ -55,6 +55,22 @@ WebSocket: {"type":"detection"|"review","event":저장된_이벤트}. DB에 revi
 - `GET /photos?inference_status=not_run`으로 분석 대기 사진만 조회합니다. 업로드 응답(영수증)은 바뀌지 않으며, 현재 상태는 조회 시 합쳐서 보여줍니다.
 - 묶음 클래스(AI 파트 C안 등)는 팀 결정 전이라 아직 필드를 두지 않았습니다. `class_id`에는 모델 원본 코드(예: `CR`)를 그대로 저장합니다.
 
+## 장면 상태 분리와 위치 기록 (2026-11-02)
+
+- 저장 응답에 `defect_count`가 붙습니다. `IN`(관 내부)·`PJ`(정상 이음부)·`OUT`(관 외부)는 결함이 아닌 장면 상태라 세지 않습니다.
+  `defect_count`가 0인 이벤트는 웹의 검토 대기·완료 수에서 빠집니다. 조회할 때 계산하므로 이전에 저장한 이벤트에도 적용됩니다.
+- 탐지 이벤트에 선택 항목 `position: {s_m, source, est_error_m}`을 추가했습니다.
+  `s_m`은 관 입구부터의 거리(m), `source`는 `marker`(표식 인식) / `interpolated`(표식 사이 보간) / `wheel` / `cable`, `est_error_m`은 추정 오차(모르면 null)입니다.
+  `position`을 보낼 때는 `observed_position_m`이 `s_m`과 같아야 합니다(다르면 422). 없으면 응답에 `position` 키가 나타나지 않습니다.
+- 아직 위치를 계산해 넣는 생산자(표식 인식)는 없습니다. 분석 프로그램은 지금 `position` 없이 저장합니다.
+- AI 파트 C안(묶음 이름)이 정해지면 같은 방식으로 조회 시 묶음 이름을 붙일 예정입니다.
+
+## 검사 정보·상태·삭제와 보수 판정 (2026-11-02, 3D 대시보드 연결)
+
+- `POST /inspections`에 선택 항목을 추가했습니다: `inspection_status`(scheduled / in_progress / complete, 기본 in_progress), `location`, `scheduled_at`(시간대 포함), `start_position_m`, `end_position_m`(시작보다 커야 함), `assignee`, `robot_id`, `inspection_type`(정기·긴급·정밀), `diameter_mm`, `material`, `memo`.
+- `PATCH /inspections/{id}` `{"inspection_status": ...}`로 상태를 바꿉니다. `DELETE /inspections/{id}`는 검사와 그 이벤트·사진·분석 기록을 함께 지웁니다(204, 없으면 404).
+- 검토 판정에 `repair_needed`(보수 필요), `repair_done`(보수 완료)을 추가했습니다.
+
 **호출부 변경:** 과거 사진 업로드 호출에는 `photo_id`, `device_id`가 없었습니다.
 이제 두 항목이 빠지면 422이며, 촬영 CLI에는 `--device-id`를 명시해야 합니다.
 기존 저장 데이터는 유지되지만 예전 클라이언트 코드는 새 계약에 맞춰 갱신해야 합니다.

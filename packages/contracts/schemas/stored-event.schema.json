@@ -14,7 +14,8 @@
     "detections",
     "observed_position_m",
     "review",
-    "received_at"
+    "received_at",
+    "defect_count"
   ],
   "properties": {
     "schema_version": {
@@ -110,7 +111,9 @@
           "enum": [
             "pending",
             "confirmed",
-            "rejected"
+            "rejected",
+            "repair_needed",
+            "repair_done"
           ]
         },
         "note": {
@@ -134,6 +137,49 @@
         }
       ],
       "description": "Optional. Stored photo this analysis result belongs to; must be a photo of the same inspection."
+    },
+    "position": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "s_m",
+            "source",
+            "est_error_m"
+          ],
+          "properties": {
+            "s_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "source": {
+              "enum": [
+                "marker",
+                "interpolated",
+                "wheel",
+                "cable"
+              ]
+            },
+            "est_error_m": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      ],
+      "description": "Optional robot position at capture. s_m = metres from the pipe entrance; source = marker (marker seen), interpolated (between markers), wheel or cable; est_error_m = estimated error. If present, observed_position_m must equal s_m."
+    },
+    "defect_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Detections that need defect review; scene classes IN, PJ, OUT are not counted."
     }
   }
 }

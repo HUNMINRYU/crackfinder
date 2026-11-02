@@ -26,7 +26,7 @@ def test_existing_example_matches_input_schema():
 
 def test_stored_schema_extends_input_without_field_drift():
     assert "Input" in INPUT["title"]
-    assert set(STORED["required"]) == set(INPUT["required"]) | {"review", "received_at"}
+    assert set(STORED["required"]) == set(INPUT["required"]) | {"review", "received_at", "defect_count"}
     assert STORED["additionalProperties"] is False
     for key, value in INPUT["properties"].items():
         assert STORED["properties"][key] == value
@@ -71,7 +71,7 @@ def test_input_string_limits_match_api(tmp_path, field, maximum):
 
 @pytest.mark.parametrize("extra_location", ["root", "review"])
 def test_stored_schema_forbids_extra_fields(extra_location):
-    payload = {**copy.deepcopy(EXAMPLE), "review": {"decision": "pending", "note": ""}, "received_at": "2026-09-21T12:00:01Z"}
+    payload = {**copy.deepcopy(EXAMPLE), "review": {"decision": "pending", "note": ""}, "received_at": "2026-09-21T12:00:01Z", "defect_count": 1}
     validator(STORED).validate(payload)
     target = payload if extra_location == "root" else payload["review"]
     target["unexpected"] = True
@@ -79,9 +79,9 @@ def test_stored_schema_forbids_extra_fields(extra_location):
         validator(STORED).validate(payload)
 
 
-@pytest.mark.parametrize("field", ["review", "received_at"])
+@pytest.mark.parametrize("field", ["review", "received_at", "defect_count"])
 def test_stored_schema_requires_response_fields(field):
-    payload = {**copy.deepcopy(EXAMPLE), "review": {"decision": "pending", "note": ""}, "received_at": "2026-09-21T12:00:01Z"}
+    payload = {**copy.deepcopy(EXAMPLE), "review": {"decision": "pending", "note": ""}, "received_at": "2026-09-21T12:00:01Z", "defect_count": 1}
     del payload[field]
     with pytest.raises(ValidationError):
         validator(STORED).validate(payload)

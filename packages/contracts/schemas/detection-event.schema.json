@@ -106,6 +106,44 @@
         }
       ],
       "description": "Optional. Stored photo this analysis result belongs to; must be a photo of the same inspection."
+    },
+    "position": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "s_m",
+            "source",
+            "est_error_m"
+          ],
+          "properties": {
+            "s_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "source": {
+              "enum": [
+                "marker",
+                "interpolated",
+                "wheel",
+                "cable"
+              ]
+            },
+            "est_error_m": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      ],
+      "description": "Optional robot position at capture. s_m = metres from the pipe entrance; source = marker (marker seen), interpolated (between markers), wheel or cable; est_error_m = estimated error. If present, observed_position_m must equal s_m."
     }
   }
 }

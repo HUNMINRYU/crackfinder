@@ -6,11 +6,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
-from apps.api.models import AnalysisFailure, InferenceStatus, StoredPhoto
+from apps.api.models import SCENE_CLASSES, AnalysisFailure, InferenceStatus, StoredPhoto
 
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def presented(body):
+    """Derived on read so older stored events get it too; scene classes need no defect review."""
+    defects = sum(d["class_id"] not in SCENE_CLASSES for d in body["detections"])
+    return {**body, "defect_count": defects}
 
 
 def canonical(data):
@@ -65,6 +71,27 @@ class Store:
             db.execute("INSERT INTO inspections VALUES (?, ?)", (body["id"], canonical(body)))
         return body
 
+    def update_inspection(self, inspection_id, changes):
+        with self.lock, self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT body FROM inspections WHERE id=?", (inspection_id,)).fetchone()
+            if row is None:
+                raise KeyError(inspection_id)
+            body = {**json.loads(row[0]), **changes}
+            db.execute("UPDATE inspections SET body=? WHERE id=?", (canonical(body), inspection_id))
+            return body
+
+    def delete_inspection(self, inspection_id):
+        with self.lock, self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM inspections WHERE id=?", (inspection_id,)).fetchone() is None:
+                raise KeyError(inspection_id)
+            db.execute("DELETE FROM photo_analysis WHERE photo_id IN (SELECT photo_id FROM photos WHERE inspection_id=?)",
+                       (inspection_id,))
+            db.execute("DELETE FROM photos WHERE inspection_id=?", (inspection_id,))
+            db.execute("DELETE FROM events WHERE inspection_id=?", (inspection_id,))
+            db.execute("DELETE FROM inspections WHERE id=?", (inspection_id,))
+
     def inspections(self, limit):
         with self.connect() as db:
             return [json.loads(row[0]) for row in db.execute(
@@ -76,7 +103,7 @@ class Store:
                 rows = db.execute("SELECT body FROM events ORDER BY seq DESC LIMIT ?", (limit,))
             else:
                 rows = db.execute("SELECT body FROM events WHERE inspection_id=? ORDER BY seq DESC LIMIT ?", (inspection_id, limit))
-            return [json.loads(row[0]) for row in rows]
+            return [presented(json.loads(row[0])) for row in rows]
 
     def insert_event(self, payload):
         original = canonical(payload)
@@ -86,7 +113,7 @@ class Store:
             if existing:
                 if existing[0] != original:
                     raise FileExistsError("event_id already exists with a different payload")
-                return json.loads(existing[1]), False
+                return presented(json.loads(existing[1])), False
             row = db.execute("SELECT body FROM inspections WHERE id=?", (payload["inspection_id"],)).fetchone()
             if not row:
                 raise ValueError("inspection_id does not exist")
@@ -103,7 +130,7 @@ class Store:
             if photo_id is not None:
                 db.execute("INSERT OR REPLACE INTO photo_analysis VALUES (?, 'done', ?, NULL, ?)",
                            (photo_id, payload["model_version"], body["received_at"]))
-            return body, True
+            return presented(body), True
 
     def review(self, event_id, review):
         with self.lock, self.connect() as db:
@@ -115,7 +142,7 @@ class Store:
             changed = body["review"] != review
             body["review"] = review
             db.execute("UPDATE events SET body=? WHERE event_id=?", (canonical(body), event_id))
-            return body, changed
+            return presented(body), changed
 
     def insert_photo(self, photo: StoredPhoto, image: bytes) -> tuple[StoredPhoto, bool]:
         """Atomically retain one immutable receipt for each client photo ID."""

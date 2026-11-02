@@ -38,3 +38,5 @@ private/
 .gstack/
 docs/images/system-explainer/
 docs/system-explainer-evidence.md
+# External datasets (VideoPipe metadata, samples)
+video/

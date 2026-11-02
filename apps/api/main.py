@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnec
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from apps.api.models import EventInput, InspectionInput, ReviewInput
+from apps.api.models import EventInput, InspectionInput, InspectionUpdate, ReviewInput
 from apps.api.store import Store
 from apps.api.photos import router as photos_router
 
@@ -53,7 +53,7 @@ def create_app(db_path=None):
         return JSONResponse(status_code=422, content={'detail': errors})
 
     app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
-                       allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type"])
+                       allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Content-Type"])
 
     @app.get("/health")
     async def health():
@@ -62,18 +62,33 @@ def create_app(db_path=None):
 
     @app.post("/inspections", status_code=201)
     async def create_inspection(payload: InspectionInput):
-        return app.state.store.create_inspection(payload.model_dump())
+        return app.state.store.create_inspection(payload.model_dump(mode="json"))
 
     @app.get("/inspections")
     async def inspections(limit: int = Query(200, ge=1, le=200)):
         return app.state.store.inspections(limit)
 
+    @app.patch("/inspections/{inspection_id}")
+    async def update_inspection(inspection_id: str, payload: InspectionUpdate):
+        try:
+            return app.state.store.update_inspection(inspection_id, payload.model_dump())
+        except KeyError as exc:
+            raise HTTPException(404, "inspection not found") from exc
+
+    @app.delete("/inspections/{inspection_id}", status_code=204)
+    async def delete_inspection(inspection_id: str):
+        try:
+            app.state.store.delete_inspection(inspection_id)
+        except KeyError as exc:
+            raise HTTPException(404, "inspection not found") from exc
+
     @app.post("/events")
     async def create_event(payload: EventInput):
         data = payload.model_dump(mode="json")
-        if data["photo_id"] is None:
-            # Keep events without a photo byte-identical to schema 1.0 payloads for retries.
-            del data["photo_id"]
+        for optional in ("photo_id", "position"):
+            if data[optional] is None:
+                # Keep events without these fields byte-identical to schema 1.0 payloads for retries.
+                del data[optional]
         try:
             body, created = app.state.store.insert_event(data)
         except FileExistsError as exc:

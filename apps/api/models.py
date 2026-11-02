@@ -1,12 +1,16 @@
 """Validated version 1.0 models; bounding boxes are normalized xywh."""
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SourceMode = Literal["mock", "replay", "live"]
-Decision = Literal["pending", "confirmed", "rejected"]
+Decision = Literal["pending", "confirmed", "rejected", "repair_needed", "repair_done"]
+InspectionStatus = Literal["scheduled", "in_progress", "complete"]
+InspectionType = Literal["정기", "긴급", "정밀"]
 InferenceStatus = Literal["not_run", "done", "failed"]
+PositionSource = Literal["marker", "interpolated", "wheel", "cable"]
+SCENE_CLASSES: Final = frozenset({"IN", "PJ", "OUT"})
 Coordinate = Annotated[float, Field(strict=True, ge=0, le=1)]
 DeviceId = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
 
@@ -16,6 +20,24 @@ class Model(BaseModel):
 class InspectionInput(Model):
     name: str = Field(min_length=1, max_length=200)
     source_mode: SourceMode
+    inspection_status: InspectionStatus = "in_progress"
+    location: str | None = Field(default=None, max_length=200)
+    scheduled_at: AwareDatetime | None = None
+    start_position_m: float | None = Field(default=None, ge=0)
+    end_position_m: float | None = Field(default=None, ge=0)
+    assignee: str | None = Field(default=None, max_length=100)
+    robot_id: DeviceId | None = None
+    inspection_type: InspectionType | None = None
+    diameter_mm: int | None = Field(default=None, gt=0, le=5000)
+    material: str | None = Field(default=None, max_length=100)
+    memo: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def ordered_range(self):
+        if (self.start_position_m is not None and self.end_position_m is not None
+                and self.end_position_m <= self.start_position_m):
+            raise ValueError("end_position_m must be greater than start_position_m")
+        return self
 
     @field_validator("name")
     @classmethod
@@ -38,6 +60,11 @@ class Detection(Model):
                 raise ValueError("bbox must be normalized xywh within frame bounds")
         return box
 
+class Position(Model):
+    s_m: float = Field(ge=0, strict=True)
+    source: PositionSource
+    est_error_m: float | None = Field(ge=0, strict=True)
+
 class EventInput(Model):
     schema_version: Literal["1.0"]
     event_id: UUID
@@ -49,6 +76,13 @@ class EventInput(Model):
     detections: list[Detection]
     observed_position_m: float | None = Field(ge=0, strict=True)
     photo_id: UUID | None = None
+    position: Position | None = None
+
+    @model_validator(mode="after")
+    def position_matches_scalar(self):
+        if self.position is not None and self.observed_position_m != self.position.s_m:
+            raise ValueError("observed_position_m must equal position.s_m")
+        return self
 
     @field_validator("captured_at", mode="before")
     @classmethod
@@ -68,6 +102,9 @@ class EventInput(Model):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("captured_at requires a timezone")
         return value
+
+class InspectionUpdate(Model):
+    inspection_status: InspectionStatus
 
 class ReviewInput(Model):
     decision: Decision
