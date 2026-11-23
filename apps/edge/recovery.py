@@ -41,6 +41,7 @@ class CaptureArgs(CommonArgs):
     inspection_id: UUID
     camera: Literal["ssh-usb", "realsense"]
     exposure: int | None
+    manual: bool
     ssh_target: str | None
     device_id: str
     device: str
@@ -64,6 +65,15 @@ Arguments = PrepareArgs | CaptureArgs | FlushArgs | StatusArgs
 class InspectionReceipt(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
     id: UUID
+
+
+STALE_FRAMES = 2
+
+
+def shutter_pressed(number: int) -> bool:
+    print(f"[{number}] Enter = 촬영, q = 끝 > ", end="", file=sys.stderr, flush=True)
+    line = sys.stdin.readline()
+    return line != "" and line.strip().lower() != "q"
 
 
 def flush(outbox: PhotoOutbox, client: httpx.Client) -> int:
@@ -92,6 +102,8 @@ def main(argv: list[str] | None = None) -> None:
                                     help="ssh-usb: Mac pulls a webcam JPEG over SSH; realsense: run on the Jetson")
     _ = capture_parser.add_argument("--exposure", type=count_value,
                                     help="realsense only: fixed colour exposure (camera units); default auto")
+    _ = capture_parser.add_argument("--manual", action="store_true",
+                                    help="take one photo per Enter (q or end of input stops); --count is the maximum")
     _ = capture_parser.add_argument("--ssh-target", type=ssh_target)
     _ = capture_parser.add_argument("--device-id", type=device_id, required=True)
     _ = capture_parser.add_argument("--device", type=video_device, default="/dev/video0")
@@ -137,7 +149,8 @@ def main(argv: list[str] | None = None) -> None:
                     take_photo: Callable[[], bytes]
                     match args.camera:
                         case "realsense":
-                            take_photo = camera_scope.enter_context(RealSenseCamera(args.exposure)).capture
+                            camera = camera_scope.enter_context(RealSenseCamera(args.exposure))
+                            take_photo = (lambda: camera.capture(skip=STALE_FRAMES)) if args.manual else camera.capture
                         case "ssh-usb":
                             target, device = args.ssh_target, args.device
                             assert target is not None
@@ -145,6 +158,8 @@ def main(argv: list[str] | None = None) -> None:
                         case unreachable_camera:
                             assert_never(unreachable_camera)
                     for index in range(args.count):
+                        if args.manual and not shutter_pressed(index + 1):
+                            break
                         started = monotonic()
                         # Leave room for the API's largest permitted JPEG before touching the camera.
                         outbox.ensure_capacity(MAX_PHOTO_BYTES)
@@ -170,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
                             if exc.response.status_code < 500:
                                 raise
                             print(f"Upload deferred; original retained: {exc}", file=sys.stderr, flush=True)
-                        if index + 1 < args.count:
+                        if index + 1 < args.count and not args.manual:
                             remaining = args.interval - (monotonic() - started)
                             if remaining > 0:
                                 sleep(remaining)

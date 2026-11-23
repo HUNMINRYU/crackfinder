@@ -250,7 +250,10 @@ class FakeRealSense:
     def __exit__(self, *exc):
         FakeRealSense.closed += 1
 
-    def capture(self):
+    skips = []
+
+    def capture(self, skip=0):
+        FakeRealSense.skips.append(skip)
         output = BytesIO()
         Image.new("RGB", (1280, 720), (90, 90, 90)).save(output, format="JPEG")
         return output.getvalue()
@@ -291,3 +294,19 @@ def test_ssh_camera_still_requires_target(environment):
         recovery.main(["--outbox", str(env.path), "capture", "--inspection-id", str(env.inspection_id),
                        "--device-id", "jetson-test"])
     assert stopped.value.code == 2 and env.state.calls == 0
+
+
+@pytest.mark.parametrize("keys,expected", [("\n\nq\n", 2), ("\n", 1), ("q\n", 0)])
+def test_manual_capture_takes_one_photo_per_enter(environment, monkeypatch, keys, expected):
+    import io
+    env = environment
+    env.state.online = True
+    FakeRealSense.skips = []
+    monkeypatch.setattr(recovery, "RealSenseCamera", FakeRealSense)
+    monkeypatch.setattr(recovery.sys, "stdin", io.StringIO(keys))
+    recovery.main(["--outbox", str(env.path), "capture", "--camera", "realsense", "--manual",
+                   "--inspection-id", str(env.inspection_id), "--device-id", "jetson-d435i",
+                   "--count", "50", "--interval", "5"])
+    stored = env.api.get("/photos").json()
+    assert sorted(row["frame_id"] for row in stored) == list(range(expected))
+    assert FakeRealSense.skips == [recovery.STALE_FRAMES] * expected

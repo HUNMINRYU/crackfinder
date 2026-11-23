@@ -61,7 +61,9 @@ class RealSenseCamera:
             raise CameraError("RealSense returned a frameset without colour")
         return frame
 
-    def capture(self) -> bytes:
+    def capture(self, skip: int = 0) -> bytes:
+        for _ in range(skip):
+            _ = self._wait_color()
         frame = self._wait_color()
         image = Image.frombytes("RGB", (frame.get_width(), frame.get_height()), bytes(frame.get_data()))
         output = BytesIO()
