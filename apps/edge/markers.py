@@ -42,6 +42,7 @@ class Sighting:
     marker_id: int
     side_px: float
     image_width_px: int
+    corners: tuple[tuple[float, float], ...] = ()
 
 
 def distance_m(sighting: Sighting, marker_size_mm: float, hfov_deg: float = DEFAULT_HFOV_DEG) -> float:
@@ -83,6 +84,13 @@ def detect(jpeg: bytes) -> list[Sighting]:
     image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
         raise ValueError("image could not be decoded")
+    return detect_gray(image)
+
+
+def detect_gray(image) -> list[Sighting]:
+    import cv2
+    import numpy as np
+
     detector = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50),
                                        cv2.aruco.DetectorParameters())
     corners, ids, _ = detector.detectMarkers(image)
@@ -92,7 +100,8 @@ def detect(jpeg: bytes) -> list[Sighting]:
     for quad, marker_id in zip(corners, ids.flatten()):
         points = quad.reshape(4, 2)
         side = max(float(np.linalg.norm(points[k] - points[(k + 1) % 4])) for k in range(4))
-        sightings.append(Sighting(int(marker_id), side, int(image.shape[1])))
+        sightings.append(Sighting(int(marker_id), side, int(image.shape[1]),
+                                  tuple((float(x), float(y)) for x, y in points)))
     return sightings
 
 

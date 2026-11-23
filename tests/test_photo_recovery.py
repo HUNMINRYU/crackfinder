@@ -310,3 +310,38 @@ def test_manual_capture_takes_one_photo_per_enter(environment, monkeypatch, keys
     stored = env.api.get("/photos").json()
     assert sorted(row["frame_id"] for row in stored) == list(range(expected))
     assert FakeRealSense.skips == [recovery.STALE_FRAMES] * expected
+
+
+def test_preview_capture_stores_each_shot_until_window_is_closed(environment, monkeypatch, tmp_path):
+    env = environment
+    env.state.online = True
+    shots = iter([FakeRealSense().capture(), FakeRealSense().capture(), None])
+
+    class FakePreview:
+        closed = False
+
+        def __init__(self, camera, markers):
+            assert isinstance(camera, FakeRealSense) and markers == tmp_path / "table.json"
+
+        def __call__(self, number):
+            return next(shots)
+
+        def close(self):
+            FakePreview.closed = True
+
+    (tmp_path / "table.json").write_text('{"marker_size_mm": 100, "markers": {"0": 0.0}}')
+    monkeypatch.setattr(recovery, "RealSenseCamera", FakeRealSense)
+    monkeypatch.setattr(recovery, "PreviewShutter", FakePreview)
+    recovery.main(["--outbox", str(env.path), "capture", "--camera", "realsense", "--preview",
+                   "--markers", str(tmp_path / "table.json"), "--inspection-id", str(env.inspection_id),
+                   "--device-id", "jetson-d435i", "--count", "50", "--interval", "5"])
+    assert sorted(row["frame_id"] for row in env.api.get("/photos").json()) == [0, 1]
+    assert FakePreview.closed
+
+
+def test_preview_is_rejected_for_ssh_camera(environment):
+    env = environment
+    with pytest.raises(SystemExit) as stopped:
+        recovery.main(["--outbox", str(env.path), "capture", "--preview", "--ssh-target", "tester@jetson",
+                       "--inspection-id", str(env.inspection_id), "--device-id", "jetson-test"])
+    assert stopped.value.code == 2 and env.state.calls == 0

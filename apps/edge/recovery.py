@@ -20,6 +20,7 @@ from apps.api.photos import MAX_PHOTO_BYTES
 from apps.edge.capture import capture, device_id, ssh_target, upload, video_device
 from apps.edge.mock import api_headers, api_url, count_value, interval_value
 from apps.edge.outbox import OutboxFull, OutboxLimits, PendingPhoto, PhotoOutbox, ReceiptMismatch
+from apps.edge.preview import PreviewShutter
 from apps.edge.realsense import CameraError, RealSenseCamera
 
 
@@ -42,6 +43,8 @@ class CaptureArgs(CommonArgs):
     camera: Literal["ssh-usb", "realsense"]
     exposure: int | None
     manual: bool
+    preview: bool
+    markers: Path | None
     ssh_target: str | None
     device_id: str
     device: str
@@ -104,6 +107,10 @@ def main(argv: list[str] | None = None) -> None:
                                     help="realsense only: fixed colour exposure (camera units); default auto")
     _ = capture_parser.add_argument("--manual", action="store_true",
                                     help="take one photo per Enter (q or end of input stops); --count is the maximum")
+    _ = capture_parser.add_argument("--preview", action="store_true",
+                                    help="realsense only: live window, Space/Enter takes a photo, Q/Esc finishes")
+    _ = capture_parser.add_argument("--markers", type=Path,
+                                    help="with --preview: marker table.json to show marker ids and robot position")
     _ = capture_parser.add_argument("--ssh-target", type=ssh_target)
     _ = capture_parser.add_argument("--device-id", type=device_id, required=True)
     _ = capture_parser.add_argument("--device", type=video_device, default="/dev/video0")
@@ -118,8 +125,10 @@ def main(argv: list[str] | None = None) -> None:
     ).validate_python(parser.parse_args(argv), from_attributes=True)
     if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and args.ssh_target is None:
         parser.error("--ssh-target is required with --camera ssh-usb")
-    if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and args.exposure is not None:
-        parser.error("--exposure is only supported with --camera realsense")
+    if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and (args.exposure is not None or args.preview):
+        parser.error("--exposure and --preview are only supported with --camera realsense")
+    if isinstance(args, CaptureArgs) and args.markers is not None and not args.markers.is_file():
+        parser.error(f"marker table not found: {args.markers}")
     captured = 0
     acknowledged = 0
     next_frame_id: int | None = None
@@ -146,29 +155,39 @@ def main(argv: list[str] | None = None) -> None:
             case CaptureArgs():
                 with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False,
                                   headers=api_headers()) as client, ExitStack() as camera_scope:
-                    take_photo: Callable[[], bytes]
+                    shutter: Callable[[int], bytes | None]
                     match args.camera:
                         case "realsense":
                             camera = camera_scope.enter_context(RealSenseCamera(args.exposure))
-                            take_photo = (lambda: camera.capture(skip=STALE_FRAMES)) if args.manual else camera.capture
+                            if args.preview:
+                                preview = PreviewShutter(camera, args.markers)
+                                _ = camera_scope.callback(preview.close)
+                                shutter = preview
+                            elif args.manual:
+                                shutter = lambda number: (camera.capture(skip=STALE_FRAMES)
+                                                          if shutter_pressed(number) else None)
+                            else:
+                                shutter = lambda _number: camera.capture()
                         case "ssh-usb":
                             target, device = args.ssh_target, args.device
                             assert target is not None
-                            take_photo = lambda: capture(target, device)
+                            shutter = lambda number: (capture(target, device)
+                                                      if not args.manual or shutter_pressed(number) else None)
                         case unreachable_camera:
                             assert_never(unreachable_camera)
                     for index in range(args.count):
-                        if args.manual and not shutter_pressed(index + 1):
-                            break
                         started = monotonic()
                         # Leave room for the API's largest permitted JPEG before touching the camera.
                         outbox.ensure_capacity(MAX_PHOTO_BYTES)
+                        shot = shutter(index + 1)
+                        if shot is None:
+                            break
+                        jpeg = shot
                         metadata = PhotoInput(
                             photo_id=uuid4(), device_id=args.device_id,
                             captured_at=datetime.now(timezone.utc),
                             frame_id=args.frame_id + index, camera_name=args.camera_name,
                         )
-                        jpeg = take_photo()
                         if len(jpeg) > MAX_PHOTO_BYTES:
                             parser.exit(1, "Camera photo exceeds the API's 8 MiB limit; capture stopped.\n")
                         outbox.put(PendingPhoto(args.inspection_id, metadata, jpeg))
@@ -185,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
                             if exc.response.status_code < 500:
                                 raise
                             print(f"Upload deferred; original retained: {exc}", file=sys.stderr, flush=True)
-                        if index + 1 < args.count and not args.manual:
+                        if index + 1 < args.count and not (args.manual or args.preview):
                             remaining = args.interval - (monotonic() - started)
                             if remaining > 0:
                                 sleep(remaining)
