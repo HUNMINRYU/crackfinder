@@ -232,6 +232,12 @@ export CRACKFINDER_API_TOKEN=<같은 토큰>
 - 끝낼 때는 두 Jetson 터미널에서 `Ctrl+C`를 누릅니다. 와이파이가 끊겼다면 연결을 되살린 뒤 `$R flush`로 남은 사진을 보냅니다.
 - Jetson의 YOLO는 GPU(`cuda:0`)에서 사진 1장에 약 0.083초 걸립니다(CPU는 약 5초). 실행할 때 나오는 "No published PyTorch CUDA builds … support this GPU" 경고는 무시해도 됩니다.
 
+### 한 장씩 찍기 (`--manual`, `--preview`)
+
+- `--manual`: 터미널에서 Enter를 누를 때마다 한 장 찍습니다. `q`+Enter로 끝냅니다. `--count`는 최대 장수입니다.
+- `--preview --markers runtime/markers/table.json`: Jetson 화면에 실시간 카메라 창을 띄웁니다. 보이는 표식을 초록 테두리로 표시하고, 표식 번호·붙인 위치·카메라까지 거리와 계산된 로봇 위치를 화면 위쪽에 보여 줍니다. 원하는 위치에서 **Space 또는 Enter**로 찍고, **Q 또는 Esc**로 끝냅니다. 창이 필요하므로 Jetson 모니터의 터미널에서 실행합니다.
+- 두 방식 모두 버튼을 누른 순간의 사진을 저장하고, 업로드·미전송 보관은 일반 촬영과 같습니다.
+
 ### 구간 표식으로 위치 붙이기 (`--markers`)
 
 - `apps.edge.markers sheet`로 만든 `table.json`을 주면, 사진에서 ArUco 표식을 찾아 이벤트에 위치(`position`, `source=marker`)를 붙입니다. 실제로 붙인 거리를 줄자로 재서 `table.json` 값을 고친 뒤 씁니다.
