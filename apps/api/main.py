@@ -1,7 +1,9 @@
-"""LOCAL LOOPBACK DEVELOPMENT ONLY. Real photos and mock inference are separate.
-Bind to 127.0.0.1, never a public/LAN interface. Run a single worker for WS fanout.
+"""Development API. Real photos and mock inference are separate.
+Bind to 127.0.0.1 by default. Bind to a LAN/Tailscale interface only with CRACKFINDER_API_TOKEN set:
+non-loopback clients must then send `Authorization: Bearer <token>`. Run a single worker for WS fanout.
 """
 import asyncio
+import hmac
 import os
 from contextlib import asynccontextmanager
 from uuid import UUID
@@ -14,6 +16,30 @@ from apps.api.store import Store
 from apps.api.photos import router as photos_router
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+class RemoteTokenGuard:
+    """Require the shared bearer token from every non-loopback HTTP or WebSocket client."""
+
+    def __init__(self, app, token: str):
+        self.app = app
+        self.expected = f"Bearer {token}".encode()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        client = scope.get("client")
+        if client is not None and client[0] in LOOPBACK_HOSTS:
+            return await self.app(scope, receive, send)
+        supplied = dict(scope["headers"]).get(b"authorization", b"")
+        if hmac.compare_digest(supplied, self.expected):
+            return await self.app(scope, receive, send)
+        if scope["type"] == "websocket":
+            return await send({"type": "websocket.close", "code": 1008})
+        response = JSONResponse(status_code=401, content={"detail": "missing or invalid API token"},
+                                headers={"WWW-Authenticate": "Bearer"})
+        return await response(scope, receive, send)
 
 
 class Hub:
@@ -32,7 +58,7 @@ class Hub:
                     pass
 
 
-def create_app(db_path=None):
+def create_app(db_path=None, api_token=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.store = Store(db_path or os.environ.get("CRACKFINDER_DB_PATH", "runtime/crackfinder.db"))
@@ -54,6 +80,9 @@ def create_app(db_path=None):
 
     app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS,
                        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Content-Type"])
+    token = api_token or os.environ.get("CRACKFINDER_API_TOKEN")
+    if token:
+        app.add_middleware(RemoteTokenGuard, token=token)
 
     @app.get("/health")
     async def health():

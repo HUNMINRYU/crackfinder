@@ -1,9 +1,11 @@
-"""Finite SSH capture with a durable Mac outbox and explicit pending-photo replay."""
+"""Finite capture (SSH webcam or local RealSense) with a durable outbox and explicit pending-photo replay."""
 import argparse
 import json
 import sqlite3
 import subprocess
 import sys
+from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic, sleep
@@ -16,8 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from apps.api.models import InspectionInput, PhotoInput
 from apps.api.photos import MAX_PHOTO_BYTES
 from apps.edge.capture import capture, device_id, ssh_target, upload, video_device
-from apps.edge.mock import count_value, interval_value, local_url
+from apps.edge.mock import api_headers, api_url, count_value, interval_value
 from apps.edge.outbox import OutboxFull, OutboxLimits, PendingPhoto, PhotoOutbox, ReceiptMismatch
+from apps.edge.realsense import CameraError, RealSenseCamera
 
 
 class CommonArgs(BaseModel):
@@ -36,7 +39,8 @@ class PrepareArgs(CommonArgs):
 class CaptureArgs(CommonArgs):
     command: Literal["capture"]
     inspection_id: UUID
-    ssh_target: str
+    camera: Literal["ssh-usb", "realsense"]
+    ssh_target: str | None
     device_id: str
     device: str
     camera_name: str
@@ -75,7 +79,7 @@ def flush(outbox: PhotoOutbox, client: httpx.Client) -> int:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Durable local photo queue; no AI analysis")
     _ = parser.add_argument("--outbox", type=Path, default=Path("runtime/pending-photos.sqlite3"))
-    _ = parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    _ = parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     _ = parser.add_argument("--max-photos", type=count_value, default=1000)
     _ = parser.add_argument("--max-bytes", type=count_value, default=256 * 1024 * 1024)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -83,7 +87,9 @@ def main(argv: list[str] | None = None) -> None:
     _ = prepare_parser.add_argument("--name", default="Recoverable USB inspection")
     capture_parser = commands.add_parser("capture", help="queue new photos, even while API is down")
     _ = capture_parser.add_argument("--inspection-id", type=UUID, required=True)
-    _ = capture_parser.add_argument("--ssh-target", type=ssh_target, required=True)
+    _ = capture_parser.add_argument("--camera", choices=["ssh-usb", "realsense"], default="ssh-usb",
+                                    help="ssh-usb: Mac pulls a webcam JPEG over SSH; realsense: run on the Jetson")
+    _ = capture_parser.add_argument("--ssh-target", type=ssh_target)
     _ = capture_parser.add_argument("--device-id", type=device_id, required=True)
     _ = capture_parser.add_argument("--device", type=video_device, default="/dev/video0")
     _ = capture_parser.add_argument("--camera-name", default="USB camera")
@@ -95,6 +101,8 @@ def main(argv: list[str] | None = None) -> None:
     args = TypeAdapter[Arguments](
         Annotated[Arguments, Field(discriminator="command")]
     ).validate_python(parser.parse_args(argv), from_attributes=True)
+    if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and args.ssh_target is None:
+        parser.error("--ssh-target is required with --camera ssh-usb")
     captured = 0
     acknowledged = 0
     next_frame_id: int | None = None
@@ -107,17 +115,30 @@ def main(argv: list[str] | None = None) -> None:
                 return
             case PrepareArgs():
                 payload = InspectionInput(name=args.name, source_mode="live")
-                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False) as client:
+                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False,
+                                  headers=api_headers()) as client:
                     response = client.post("/inspections", json=payload.model_dump(mode="json"))
                     _ = response.raise_for_status()
                     inspection_id = InspectionReceipt.model_validate_json(response.content).id
                 print(json.dumps({"inspection_id": str(inspection_id)}), flush=True)
                 return
             case FlushArgs():
-                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False) as client:
+                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False,
+                                  headers=api_headers()) as client:
                     acknowledged = flush(outbox, client)
             case CaptureArgs():
-                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False) as client:
+                with httpx.Client(base_url=args.base_url, timeout=5, trust_env=False,
+                                  headers=api_headers()) as client, ExitStack() as camera_scope:
+                    take_photo: Callable[[], bytes]
+                    match args.camera:
+                        case "realsense":
+                            take_photo = camera_scope.enter_context(RealSenseCamera()).capture
+                        case "ssh-usb":
+                            target, device = args.ssh_target, args.device
+                            assert target is not None
+                            take_photo = lambda: capture(target, device)
+                        case unreachable_camera:
+                            assert_never(unreachable_camera)
                     for index in range(args.count):
                         started = monotonic()
                         # Leave room for the API's largest permitted JPEG before touching the camera.
@@ -127,7 +148,7 @@ def main(argv: list[str] | None = None) -> None:
                             captured_at=datetime.now(timezone.utc),
                             frame_id=args.frame_id + index, camera_name=args.camera_name,
                         )
-                        jpeg = capture(args.ssh_target, args.device)
+                        jpeg = take_photo()
                         if len(jpeg) > MAX_PHOTO_BYTES:
                             parser.exit(1, "Camera photo exceeds the API's 8 MiB limit; capture stopped.\n")
                         outbox.put(PendingPhoto(args.inspection_id, metadata, jpeg))
@@ -164,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         parser.exit(130, f"Stopped; committed pending photos retained. outbox={args.outbox}\n")
     except (httpx.HTTPError, subprocess.CalledProcessError, subprocess.TimeoutExpired,
-            OSError, sqlite3.Error, ValidationError, OutboxFull, ReceiptMismatch) as exc:
+            OSError, sqlite3.Error, ValidationError, OutboxFull, ReceiptMismatch, CameraError) as exc:
         parser.exit(1, f"Recovery failed: {exc}\nCommitted pending photos retained. outbox={args.outbox}\n")
 
 

@@ -13,7 +13,7 @@ import httpx
 
 from apps.api.models import PhotoInput
 from apps.edge.capture import capture, device_id, ssh_target, video_device
-from apps.edge.mock import local_url
+from apps.edge.mock import api_headers, api_url
 
 
 def main() -> None:
@@ -21,9 +21,9 @@ def main() -> None:
     parser.add_argument("--ssh-target", type=ssh_target, required=True)
     parser.add_argument("--device-id", type=device_id, required=True)
     parser.add_argument("--device", type=video_device, default="/dev/video0")
-    parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     args = parser.parse_args()
-    with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False) as client:
+    with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False, headers=api_headers()) as client:
         response = client.post("/inspections", json={"name": "1주차 사진 중복 검증", "source_mode": "live"})
         response.raise_for_status()
         inspection_id = response.json()["id"]

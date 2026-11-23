@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import httpx
 
-from apps.edge.mock import local_url
+from apps.edge.mock import api_headers, api_url
 
 KST = timezone(timedelta(hours=9))
 DEMO = [
@@ -54,10 +54,10 @@ def seed(client: httpx.Client) -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Store the dashboard demo inspections (mock data, not measurements)")
-    parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     args = parser.parse_args(argv)
     try:
-        with httpx.Client(base_url=args.base_url, timeout=10, trust_env=False) as client:
+        with httpx.Client(base_url=args.base_url, timeout=10, trust_env=False, headers=api_headers()) as client:
             ids = seed(client)
     except httpx.HTTPError as exc:
         parser.exit(1, f"Demo seed failed: {exc}\nStart the local API first.\n")

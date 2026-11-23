@@ -25,7 +25,8 @@ def environment(tmp_path, monkeypatch):
         Image.new("RGB", (16, 12), (20 + index * 30, 80, 140)).save(output, format="JPEG")
         frames.append(output.getvalue())
     state = SimpleNamespace(online=False, calls=0, online_at=None, fail_at=None,
-                            failure=None, lose_next=False, bad_receipt=False, server_status=None)
+                            failure=None, lose_next=False, bad_receipt=False, server_status=None,
+                            authorization=None)
     real_client = httpx.Client
     with TestClient(create_app(tmp_path / "api.db")) as api:
         inspection_id = UUID(api.post(
@@ -33,6 +34,7 @@ def environment(tmp_path, monkeypatch):
         ).json()["id"])
 
         def forward(request):
+            state.authorization = request.headers.get("authorization")
             if not state.online:
                 raise httpx.ConnectError("API offline", request=request)
             if state.server_status is not None:
@@ -215,8 +217,59 @@ def test_prepare_creates_empty_live_inspection(environment, capsys):
 
 
 @pytest.mark.parametrize("url", ["http://192.0.2.10:8000", "https://localhost:8000"])
-def test_nonloopback_or_nonhttp_address_is_rejected_before_any_work(environment, url):
+def test_nonloopback_or_nonhttp_address_is_rejected_before_any_work(environment, url, monkeypatch):
     env = environment
+    monkeypatch.delenv("CRACKFINDER_API_TOKEN", raising=False)
     with pytest.raises(SystemExit) as stopped:
         recovery.main(["--base-url", url, *capture_args(env)])
     assert stopped.value.code == 2 and env.state.calls == 0 and not env.path.exists()
+
+
+def test_lan_address_is_accepted_with_token_and_token_is_sent(environment, monkeypatch, capsys):
+    env = environment
+    env.state.online = True
+    monkeypatch.setenv("CRACKFINDER_API_TOKEN", "lan-token")
+    recovery.main(["--base-url", "http://100.64.0.1:8000", "--outbox", str(env.path), "prepare"])
+    assert env.state.authorization == "Bearer lan-token"
+    created = json.loads(capsys.readouterr().out)["inspection_id"]
+    assert any(row["id"] == created for row in env.api.get("/inspections").json())
+
+
+class FakeRealSense:
+    opened = 0
+    closed = 0
+
+    def __enter__(self):
+        FakeRealSense.opened += 1
+        return self
+
+    def __exit__(self, *exc):
+        FakeRealSense.closed += 1
+
+    def capture(self):
+        output = BytesIO()
+        Image.new("RGB", (1280, 720), (90, 90, 90)).save(output, format="JPEG")
+        return output.getvalue()
+
+
+def test_realsense_capture_runs_without_ssh_and_stores_photos(environment, monkeypatch):
+    env = environment
+    env.state.online = True
+    FakeRealSense.opened = FakeRealSense.closed = 0
+    monkeypatch.setattr(recovery, "RealSenseCamera", FakeRealSense)
+    recovery.main(["--outbox", str(env.path), "capture", "--camera", "realsense",
+                   "--inspection-id", str(env.inspection_id), "--device-id", "jetson-d435i",
+                   "--camera-name", "D435i", "--count", "2", "--interval", "0"])
+    stored = env.api.get("/photos").json()
+    assert sorted((row["frame_id"], row["width"], row["height"], row["camera_name"]) for row in stored) == [
+        (0, 1280, 720, "D435i"), (1, 1280, 720, "D435i")]
+    assert (FakeRealSense.opened, FakeRealSense.closed, env.state.calls) == (1, 1, 0)
+    assert PhotoOutbox(env.path).status().count == 0
+
+
+def test_ssh_camera_still_requires_target(environment):
+    env = environment
+    with pytest.raises(SystemExit) as stopped:
+        recovery.main(["--outbox", str(env.path), "capture", "--inspection-id", str(env.inspection_id),
+                       "--device-id", "jetson-test"])
+    assert stopped.value.code == 2 and env.state.calls == 0

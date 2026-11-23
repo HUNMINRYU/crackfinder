@@ -1,6 +1,7 @@
 """LOCAL LOOPBACK DEVELOPMENT ONLY. Synthetic events, no measured positions."""
 import argparse
 import math
+import os
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -24,10 +25,21 @@ def interval_value(value: str) -> float:
     return number
 
 
-def local_url(value: str) -> str:
+def api_token() -> str | None:
+    return os.environ.get("CRACKFINDER_API_TOKEN") or None
+
+
+def api_headers() -> dict[str, str]:
+    token = api_token()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def api_url(value: str) -> str:
     parsed = urlparse(value)
-    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed.username or parsed.password:
-        raise argparse.ArgumentTypeError("base-url must be a local loopback HTTP URL")
+    if parsed.scheme != "http" or not parsed.hostname or parsed.username or parsed.password:
+        raise argparse.ArgumentTypeError("base-url must be an HTTP URL without credentials")
+    if parsed.hostname not in {"127.0.0.1", "localhost", "::1"} and api_token() is None:
+        raise argparse.ArgumentTypeError("a non-loopback base-url requires CRACKFINDER_API_TOKEN")
     return value.rstrip("/")
 
 
@@ -53,10 +65,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Finite mock-only producer; NOT trained defect detection")
     parser.add_argument("--count", type=count_value, default=5)
     parser.add_argument("--interval", type=interval_value, default=1.0)
-    parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     args = parser.parse_args(argv)
     try:
-        with httpx.Client(base_url=args.base_url, timeout=httpx.Timeout(5.0), trust_env=False) as client:
+        with httpx.Client(base_url=args.base_url, timeout=httpx.Timeout(5.0), trust_env=False,
+                          headers=api_headers()) as client:
             inspection_id = produce(client, args.count, args.interval)
         print(f"Finished mock-only inspection {inspection_id}")
     except httpx.HTTPError as exc:

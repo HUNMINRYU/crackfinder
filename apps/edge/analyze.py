@@ -13,7 +13,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import httpx
 
 from apps.api.models import Detection, EventInput, StoredPhoto
-from apps.edge.mock import local_url
+from apps.edge.mock import api_headers, api_url
 
 
 class JpegPredictor(Protocol):
@@ -74,14 +74,14 @@ def main(argv: list[str] | None = None) -> None:
     _ = parser.add_argument("--conf", type=float, default=0.25)
     _ = parser.add_argument("--imgsz", type=int, default=640)
     _ = parser.add_argument("--limit", type=int, default=200, choices=range(1, 201), metavar="1-200")
-    _ = parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    _ = parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     args = parser.parse_args(argv)
     model_version = args.model_version or f"yolo:{Path(args.model).name}"
     from packages.inference.yolo import YoloPredictor
 
     predictor = YoloPredictor(args.model, conf=args.conf, imgsz=args.imgsz)
     try:
-        with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False) as client:
+        with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False, headers=api_headers()) as client:
             summary = analyze_pending(client, predictor, model_version, args.inspection_id, args.limit)
     except httpx.HTTPError as exc:
         parser.exit(1, f"Analysis stopped: {exc}\n")

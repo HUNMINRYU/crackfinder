@@ -4,7 +4,7 @@
 루트에서 API를 시작한 다음 `uv run python -m apps.edge.mock --count 5 --interval 1`.
 매번 mock 검사를 새로 만들고 지정된 개수만 전송한 뒤 종료합니다.
 `--count` >=1, `--interval` 유한수 >=0. HTTP timeout은 5초이며 실패 시 비정상 종료합니다.
-`--base-url`은 loopback HTTP만 허용. 프록시 환경변수는 사용하지 않습니다.
+`--base-url`은 loopback HTTP가 기본이며, 다른 주소는 `CRACKFINDER_API_TOKEN`이 설정된 경우에만 허용합니다(아래 'Jetson D435i 촬영' 참고). 프록시 환경변수는 사용하지 않습니다.
 source_mode=mock, model_version=mock-v0, class_id=test_candidate,
 observed_position_m=null 고정. 위치 센서나 학습 모델을 흉내 낸 수치가 아닙니다.
 
@@ -41,7 +41,7 @@ Tailscale SSH의 추가 인증이 필요한 경우 터미널에 표시된 공식
 IP 주소가 바뀌어도 같은 장치이면 이름을 유지하고, 다른 장치에는 다른 이름을 사용하세요.
 1~64자의 영문 대소문자·숫자·`.`·`_`·`-`를 쓰고 첫 글자는 영문/숫자여야 합니다.
 카메라 경로 `--device /dev/video0` 및 표시 이름 `--camera-name`과는 별개입니다.
-장치 이름은 인증 수단이 아니며 서버 주소는 계속 loopback만 허용합니다.
+장치 이름은 인증 수단이 아닙니다. 서버 인증은 `CRACKFINDER_API_TOKEN` 공유 토큰으로 합니다.
 
 - Jetson에는 `v4l2-ctl`과 `timeout`이 있어야 합니다.
 - 기본 카메라 `/dev/video0`, MJPEG 1280×720, 요청 30 fps입니다.
@@ -59,7 +59,7 @@ uv run python -m apps.edge.capture --ssh-target user@jetson \
 ```
 
 - `--device /dev/video1` 등으로 캡처 장치를 선택할 수 있습니다. 메타데이터 노드가 아닌 영상 노드를 사용하세요.
-- `--base-url`은 기존 mock 생산기와 같이 loopback HTTP만 허용합니다.
+- `--base-url`은 기존 mock 생산기와 같이 loopback HTTP가 기본이며, 다른 주소는 `CRACKFINDER_API_TOKEN`이 있어야 합니다.
 - 지정한 횟수의 촬영·업로드가 끝나면 종료하며, 상시 촬영하거나 예전 이미지 파일을 재사용하지 않습니다.
 - 사진마다 새 UTC 촬영 요청 시각을 기록합니다. 성공한 사진 메타데이터 JSON을 한 줄씩 즉시 출력합니다.
 - 사진 번호(photo_id)는 촬영 직전에 한 번 만들고 업로드에 전달합니다. 응답 id는 같은 번호입니다.
@@ -146,7 +146,7 @@ uv run python -m apps.edge.recovery status
 - 대기 사진은 **현재 촬영 제어기인 Mac의 영구 보관 파일**에 있습니다. Jetson에
   프로그램을 설치하거나 Jetson 단독 오프라인 촬영을 구현하지 않았습니다.
   Jetson 전원·카메라·SSH가 끊기면 새 촬영은 멈추며, 이미 Mac에 보관한 사진만 복구합니다.
-- API 주소는 계속 loopback HTTP만 허용하고 프록시 환경변수를 사용하지 않습니다.
+- API 주소는 loopback HTTP가 기본이고, 다른 주소는 `CRACKFINDER_API_TOKEN`이 있어야 합니다. 프록시 환경변수는 사용하지 않습니다.
   AI 분석·모터·거리 센서·영상 스트리밍은 이 명령의 범위가 아닙니다.
 
 실제 카메라가 있는 담당자는 아래 수동 검증 도구로 API 중단·다섯 장 보관·재시작·복구를
@@ -160,6 +160,37 @@ uv run --no-sync python tests/check_photo_recovery.py \
 
 구성 의도: 검사 준비 → 촬영·보관 → 상태 확인·복구 순서로 바로 실행할 수 있게 나눴습니다.
 현재 Mac 보관과 향후 Jetson 단독 보관을 구분하여 실제로 가능한 복구 범위를 명시했습니다.
+
+## Jetson D435i 촬영 → 노트북 API (Wi-Fi·Tailscale)
+
+D435i는 Jetson에 USB 3로 꽂고, **촬영 명령을 Jetson에서** 실행합니다. 사진은 Jetson의 대기 파일에 먼저 저장된 뒤 노트북 API로 전송되므로, 와이파이가 끊겨도 원본이 남습니다.
+
+1. 노트북에서 API를 네트워크에 엽니다. 토큰 없이 `--host 0.0.0.0`으로 열지 않습니다.
+
+```bash
+export CRACKFINDER_API_TOKEN=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
+echo $CRACKFINDER_API_TOKEN   # 이 값을 Jetson에도 똑같이 설정
+uv run uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+```
+
+- 토큰이 설정되면 노트북 자신(127.0.0.1)을 뺀 모든 요청에 `Authorization: Bearer <토큰>`이 필요합니다. 없거나 틀리면 401, WebSocket은 1008로 닫힙니다.
+- 노트북 브라우저의 웹 화면은 자기 자신에서 접속하므로 바뀌는 것이 없습니다.
+
+2. Jetson에서 같은 토큰을 설정하고 검사를 만든 뒤 촬영합니다. `<노트북IP>`는 같은 핫스팟의 IP 또는 Tailscale IP(`tailscale ip -4`)입니다.
+
+```bash
+export CRACKFINDER_API_TOKEN=<노트북과 같은 값>
+R="uv run --with pyrealsense2 python -m apps.edge.recovery --base-url http://<노트북IP>:8000"
+$R prepare --name "D435i 검사"
+$R capture --camera realsense --inspection-id <출력된 ID> --device-id jetson-d435i --camera-name D435i --count 10 --interval 1
+$R status   # 미전송 사진 수
+$R flush    # 연결이 돌아온 뒤 남은 사진 재전송
+```
+
+- 컬러 1280×720 JPEG(품질 90)을 찍습니다. 시작할 때 자동 노출이 안정되도록 30프레임을 버립니다. 촬영 시각은 Jetson의 UTC 시각입니다.
+- 깊이·IMU는 아직 업로드하지 않습니다. 2026-11-23 실측에서 IMU 센서는 보이지 않았습니다.
+- 토큰 없이 노트북이 아닌 주소를 주면 시작 전에 종료 코드 2로 멈춥니다.
+- 기존 `--camera ssh-usb`(기본값, Mac이 SSH로 웹캠을 찍는 방식)는 그대로이며 `--ssh-target`이 필요합니다.
 
 ## 저장된 사진 AI 분석 (YOLO)
 

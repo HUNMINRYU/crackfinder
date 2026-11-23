@@ -1,7 +1,7 @@
-"""Capture NEW Jetson USB photos over SSH, then upload to a loopback API.
+"""Capture NEW Jetson USB photos over SSH, then upload to the API (loopback, or LAN with a token).
 
 Run on the Mac: uv run python -m apps.edge.capture --ssh-target user@jetson --device-id jetson-dev
-The Jetson needs v4l2-ctl and timeout; no API port is exposed to the network.
+The Jetson needs v4l2-ctl and timeout.
 """
 import argparse
 import re
@@ -15,7 +15,7 @@ import httpx
 from pydantic import TypeAdapter, ValidationError
 
 from apps.api.models import DeviceId, PhotoInput, StoredPhoto
-from apps.edge.mock import count_value, interval_value, local_url
+from apps.edge.mock import count_value, interval_value, api_headers, api_url
 
 
 def ssh_target(value: str) -> str:
@@ -80,12 +80,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--count", type=count_value, default=1, help="number of new photos (default: 1)")
     parser.add_argument("--interval", type=interval_value, default=2.0,
                         help="minimum seconds between capture starts (default: 2)")
-    parser.add_argument("--base-url", type=local_url, default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", type=api_url, default="http://127.0.0.1:8000")
     args = parser.parse_args(argv)
     saved_count = 0
     inspection_id = args.inspection_id
     try:
-        with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False) as client:
+        with httpx.Client(base_url=args.base_url, timeout=30, trust_env=False, headers=api_headers()) as client:
             client.get("/health").raise_for_status()
             for index in range(args.count):
                 started = monotonic()
