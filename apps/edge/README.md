@@ -206,3 +206,20 @@ uv run --no-sync python -m apps.edge.analyze --model best.pt --model-version cra
 - `--inspection-id`로 특정 검사만, `--conf`·`--imgsz`로 판정 기준·입력 크기를 바꿉니다.
 - 모델 오류나 형식이 맞지 않는 출력은 해당 사진을 `failed`로 기록하고 다음 사진으로 넘어갑니다. API 통신 오류는 종료 코드 1로 멈춥니다.
 - 웹의 사진 패널 하단에 미실행·완료·실패 상태가 표시되고, 결과는 탐지 이벤트 목록에 나타납니다.
+
+## 구간 표식으로 로봇 위치 구하기 (초안, 2026-11-02)
+
+`apps/edge/markers.py`는 모형 관에 붙일 ArUco 표식(DICT_4X4_50)을 인쇄하고, 사진에서 표식을 찾아 로봇 위치(`position`)를 계산합니다. OpenCV가 필요하므로 `--group inference` 환경에서 실행합니다.
+
+```bash
+# 1. 인쇄물 만들기: 0 m부터 0.5 m 간격 11장, 표식 한 변 100 mm
+uv run --group inference python -m apps.edge.markers sheet --count 11 --spacing 0.5 --size-mm 100 --out runtime/markers
+# 2. 실제 붙인 위치를 줄자로 재서 runtime/markers/table.json의 거리 값을 고칩니다.
+# 3. 사진에서 위치 계산
+uv run --group inference python -m apps.edge.markers detect runtime/markers/table.json photo.jpg --hfov 69
+```
+
+- 인쇄할 때 **배율 100%(실제 크기)**로 뽑고, 아래 100 mm 선을 자로 재서 확인합니다. 크기가 다르면 거리 계산이 틀어집니다.
+- 로봇 위치 = 가장 크게 보인 표식의 위치 − 카메라에서 표식까지 거리. 거리는 표식 크기와 카메라 가로 화각(`--hfov`, D435i 컬러 69°)으로 계산합니다. 카메라 보정 전이라 예상 오차는 거리의 25% + 5 cm로 적습니다.
+- 표식 사이 사진은 `interpolate()`가 앞뒤 표식 시각으로 선형 보간합니다(`source=interpolated`). 처음 표식 전·마지막 표식 뒤는 위치 미상(null)입니다.
+- 아직 촬영·업로드 흐름에 연결하지 않았습니다. 카메라 장착 후 화각 보정과 함께 붙일 예정입니다.
