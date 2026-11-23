@@ -49,13 +49,16 @@ def locate(photos: list[tuple[StoredPhoto, bytes]], locator: Locator | None,
     result: list[Position | None] = list(fixes)
     for inspection_id in {photo.inspection_id for photo, _ in photos}:
         indexes = [i for i, (photo, _) in enumerate(photos) if photo.inspection_id == inspection_id]
-        samples = [(photos[i][0].captured_at, fixes[i]) for i in indexes]
+        keyed: list[tuple[datetime, Position | None, int | None]] = [
+            (photos[i][0].captured_at, fixes[i], i) for i in indexes]
         anchor = anchors.get(inspection_id)
         if anchor is not None:
-            samples.insert(0, anchor)
-        located = interpolate(samples)[1 if anchor is not None else 0:]
-        for i, position in zip(indexes, located):
-            result[i] = position
+            keyed.append((anchor[0], anchor[1], None))
+        keyed.sort(key=lambda sample: sample[0])
+        located = interpolate([(when, fix) for when, fix, _ in keyed])
+        for (_, _, i), position in zip(keyed, located):
+            if i is not None:
+                result[i] = position
         for i in reversed(indexes):
             fix = fixes[i]
             if fix is not None:

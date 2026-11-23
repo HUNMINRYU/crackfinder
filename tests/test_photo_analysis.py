@@ -2,7 +2,7 @@
 import json
 from io import BytesIO
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -238,3 +238,20 @@ def test_printed_aruco_marker_gives_marker_position(tmp_path):
     assert position is not None and position.source == "marker"
     assert 0 < position.s_m < 1.5
     assert marker_locator(tmp_path / "table.json", 69.0)(jpeg()) is None
+
+
+def test_anchor_newer_than_held_photos_does_not_fake_interpolation(client):
+    inspection_id = live_inspection(client)
+    early = upload(client, inspection_id, 0, "2026-10-26T09:00:00+09:00", framed(0))
+    upload(client, inspection_id, 6, "2026-10-26T09:00:06+09:00", framed(6))
+    anchors = {UUID(early["inspection_id"]): (datetime_from("2026-10-26T09:00:05+09:00"),
+                                              Position(s_m=0.5, source="marker", est_error_m=0.1))}
+    locator = FrameLocator(client, {6: Position(s_m=1.0, source="marker", est_error_m=0.1)})
+    summary = analyze_pending(client, FakePredictor(), "yolo:test.pt", locator=locator, anchors=anchors)
+    assert summary.analyzed == 2
+    assert located_events(client, inspection_id) == {0: (None, None), 6: (1.0, "marker")}
+
+
+def datetime_from(text):
+    from datetime import datetime
+    return datetime.fromisoformat(text)
