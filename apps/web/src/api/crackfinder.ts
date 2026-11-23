@@ -55,7 +55,7 @@ function toEvent(event: ApiEvent): DetectionEvent | null {
   if (event.defect_count === 0 || defects.length === 0) return null;
   return {
     event_id: event.event_id, frame_id: event.frame_id, captured_at: event.captured_at, source_mode: event.source_mode,
-    model_version: event.model_version, detections: defects.map(({ class_id, score }) => ({ class_id, score })),
+    model_version: event.model_version, detections: defects.map(({ class_id, score, bbox }) => ({ class_id, score, bbox })),
     observed_position_m: event.observed_position_m, clock: clockFromBox(defects[0].bbox), review: event.review,
     review_status: DECISION_TO_STATUS[event.review.decision],
     photo_url: event.photo_id ? `${API_BASE}/photos/${event.photo_id}/image` : undefined,

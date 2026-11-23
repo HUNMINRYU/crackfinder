@@ -1,6 +1,7 @@
 /** 여러 결함을 상태별로 찾아 사진·메모·판정을 연속 검토하는 팝업입니다. */
 import { useEffect, useRef, useState } from 'react';
 import type { DetectionEvent } from './DetectionLogPanel';
+import AnnotatedPhoto from './AnnotatedPhoto';
 import { getDefectLabel, getDefectSeverity, getReviewStatus, REVIEW_STATUSES, REVIEW_TONES, type ReviewFilter, type ReviewStatus } from '../utils/defectReview';
 
 interface Props {
@@ -106,7 +107,7 @@ export default function DefectReviewWorkspace({ inspectionName, events, initialF
             <header className="defect-workspace-detail-header"><button className="defect-workspace-back" type="button" disabled={saving} onClick={() => setShowDetail(false)}>← 목록</button><h3 ref={detailHeadingRef} tabIndex={-1}>{getDefectLabel(active.detections[0]?.class_id ?? '')} <span>프레임 #{active.frame_id}</span></h3><span className="defect-workspace-pager">{activeIndex + 1} / {visible.length}</span></header>
             <div className="defect-workspace-detail-scroll">
               {active.photo_url
-                ? <div className="defect-workspace-image"><img src={active.photo_url} alt={`${getDefectLabel(active.detections[0]?.class_id ?? '')} 프레임 #${active.frame_id} 원본 사진`} /></div>
+                ? <div className="defect-workspace-image"><AnnotatedPhoto src={active.photo_url} alt={`${getDefectLabel(active.detections[0]?.class_id ?? '')} 프레임 #${active.frame_id} 원본 사진`} boxes={active.detections} /></div>
                 : <div className="defect-workspace-image" role="img" aria-label="원본 프레임 이미지 없음"><span>원본 프레임이 없습니다</span></div>}
               <dl className="defect-workspace-facts"><div><dt>위치</dt><dd>{active.observed_position_m?.toFixed(2) ?? '—'} m · {active.clock}시 방향</dd></div><div><dt>AI 신뢰도</dt><dd>{((active.detections[0]?.score ?? 0) * 100).toFixed(0)}%</dd></div><div><dt>심각도</dt><dd>{getDefectSeverity(active.detections[0]?.score ?? 0).label}</dd></div><div><dt>검토 상태</dt><dd><span className={`defect-review-badge ${REVIEW_TONES[activeStatus]}`}>{activeStatus}</span></dd></div></dl>
               <div className="defect-workspace-memo"><label htmlFor="defect-workspace-note">작업자 메모</label><textarea id="defect-workspace-note" value={note} disabled={saving} placeholder="검토 내용이나 조치 사항을 입력하세요" onChange={(event) => setDrafts((previous) => ({ ...previous, [active.event_id]: event.target.value }))} /><button type="button" disabled={saving || note === active.review.note} onClick={() => void save(activeStatus)}>메모 저장</button></div>

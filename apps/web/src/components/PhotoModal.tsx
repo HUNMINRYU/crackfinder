@@ -1,6 +1,7 @@
 /** 선택된 탐지 이벤트의 메모와 판정을 관리하는 검토 대화상자입니다. */
 import React, { useState } from 'react';
 import { DetectionEvent, Decision } from './DetectionLogPanel';
+import AnnotatedPhoto from './AnnotatedPhoto';
 
 interface PhotoModalProps {
   event: DetectionEvent | null;
@@ -43,7 +44,10 @@ function PhotoModalContent({ event, onClose, onReview }: PhotoModalContentProps)
         </header>
 
         <div className="review-frame-preview">
-          <span>[ 카메라 캡처 원본 이미지 ]</span>
+          {/* 실제 촬영 사진이 연결된 이벤트만 원본과 결함 박스를 보여 주고, 모의 이벤트는 자리표시를 유지합니다. */}
+          {event.photo_url
+            ? <AnnotatedPhoto src={event.photo_url} alt={`프레임 #${event.frame_id} 원본 사진`} boxes={event.detections} />
+            : <span>[ 카메라 캡처 원본 이미지 ]</span>}
           {event.detections.length === 0 && (
             <div className="review-empty-status">탐지된 이상 항목 없음</div>
           )}

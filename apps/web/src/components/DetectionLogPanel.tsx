@@ -10,7 +10,8 @@ export type DetectionEvent = {
   captured_at: string;
   source_mode: 'mock' | 'replay' | 'live';
   model_version: string;
-  detections: { class_id: string; score: number }[];
+  // bbox는 사진 기준 0~1 비율의 [x, y, 너비, 높이]이며, 박스 없는 모의 데이터는 비어 있습니다.
+  detections: { class_id: string; score: number; bbox?: [number, number, number, number] | null }[];
   observed_position_m: number | null;
   // 관 내부 둘레 위치를 1~12시 방향으로 표현합니다.
   clock: number;
