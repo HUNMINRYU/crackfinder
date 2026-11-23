@@ -238,6 +238,10 @@ def test_lan_address_is_accepted_with_token_and_token_is_sent(environment, monke
 class FakeRealSense:
     opened = 0
     closed = 0
+    exposure = "unset"
+
+    def __init__(self, exposure=None):
+        FakeRealSense.exposure = exposure
 
     def __enter__(self):
         FakeRealSense.opened += 1
@@ -264,6 +268,20 @@ def test_realsense_capture_runs_without_ssh_and_stores_photos(environment, monke
     assert sorted((row["frame_id"], row["width"], row["height"], row["camera_name"]) for row in stored) == [
         (0, 1280, 720, "D435i"), (1, 1280, 720, "D435i")]
     assert (FakeRealSense.opened, FakeRealSense.closed, env.state.calls) == (1, 1, 0)
+    assert FakeRealSense.exposure is None
+
+
+def test_realsense_exposure_is_passed_to_camera_and_rejected_for_ssh(environment, monkeypatch):
+    env = environment
+    env.state.online = True
+    monkeypatch.setattr(recovery, "RealSenseCamera", FakeRealSense)
+    common = ["--outbox", str(env.path), "capture", "--inspection-id", str(env.inspection_id),
+              "--device-id", "jetson-d435i", "--count", "1", "--interval", "0", "--exposure", "300"]
+    recovery.main([*common, "--camera", "realsense"])
+    assert FakeRealSense.exposure == 300
+    with pytest.raises(SystemExit) as stopped:
+        recovery.main([*common, "--ssh-target", "tester@jetson"])
+    assert stopped.value.code == 2
     assert PhotoOutbox(env.path).status().count == 0
 
 

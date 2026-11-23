@@ -40,6 +40,7 @@ class CaptureArgs(CommonArgs):
     command: Literal["capture"]
     inspection_id: UUID
     camera: Literal["ssh-usb", "realsense"]
+    exposure: int | None
     ssh_target: str | None
     device_id: str
     device: str
@@ -89,6 +90,8 @@ def main(argv: list[str] | None = None) -> None:
     _ = capture_parser.add_argument("--inspection-id", type=UUID, required=True)
     _ = capture_parser.add_argument("--camera", choices=["ssh-usb", "realsense"], default="ssh-usb",
                                     help="ssh-usb: Mac pulls a webcam JPEG over SSH; realsense: run on the Jetson")
+    _ = capture_parser.add_argument("--exposure", type=count_value,
+                                    help="realsense only: fixed colour exposure (camera units); default auto")
     _ = capture_parser.add_argument("--ssh-target", type=ssh_target)
     _ = capture_parser.add_argument("--device-id", type=device_id, required=True)
     _ = capture_parser.add_argument("--device", type=video_device, default="/dev/video0")
@@ -103,6 +106,8 @@ def main(argv: list[str] | None = None) -> None:
     ).validate_python(parser.parse_args(argv), from_attributes=True)
     if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and args.ssh_target is None:
         parser.error("--ssh-target is required with --camera ssh-usb")
+    if isinstance(args, CaptureArgs) and args.camera == "ssh-usb" and args.exposure is not None:
+        parser.error("--exposure is only supported with --camera realsense")
     captured = 0
     acknowledged = 0
     next_frame_id: int | None = None
@@ -132,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
                     take_photo: Callable[[], bytes]
                     match args.camera:
                         case "realsense":
-                            take_photo = camera_scope.enter_context(RealSenseCamera()).capture
+                            take_photo = camera_scope.enter_context(RealSenseCamera(args.exposure)).capture
                         case "ssh-usb":
                             target, device = args.ssh_target, args.device
                             assert target is not None

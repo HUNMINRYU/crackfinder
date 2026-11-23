@@ -17,7 +17,8 @@ class CameraError(Exception):
 
 
 class RealSenseCamera:
-    def __init__(self) -> None:
+    def __init__(self, exposure: int | None = None) -> None:
+        self._exposure = exposure
         try:
             import pyrealsense2 as rs
         except ImportError as exc:
@@ -29,9 +30,11 @@ class RealSenseCamera:
         config = self._rs.config()
         config.enable_stream(self._rs.stream.color, WIDTH, HEIGHT, self._rs.format.rgb8, FPS)
         try:
-            _ = self._pipeline.start(config)
+            profile = self._pipeline.start(config)
         except RuntimeError as exc:
             raise CameraError(f"RealSense colour stream did not start: {exc}") from exc
+        if self._exposure is not None:
+            self._fix_exposure(profile.get_device().first_color_sensor(), self._exposure)
         for _ in range(AUTO_EXPOSURE_SETTLE_FRAMES):
             _ = self._wait_color()
         return self
@@ -39,6 +42,15 @@ class RealSenseCamera:
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None,
                  trace: TracebackType | None) -> None:
         self._pipeline.stop()
+
+    def _fix_exposure(self, sensor, exposure: int) -> None:
+        option = self._rs.option
+        limits = sensor.get_option_range(option.exposure)
+        if not limits.min <= exposure <= limits.max:
+            self._pipeline.stop()
+            raise CameraError(f"exposure {exposure} outside camera range {limits.min:g}-{limits.max:g}")
+        sensor.set_option(option.enable_auto_exposure, 0)
+        sensor.set_option(option.exposure, float(exposure))
 
     def _wait_color(self):
         try:

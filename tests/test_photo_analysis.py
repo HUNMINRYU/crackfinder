@@ -10,7 +10,11 @@ from jsonschema import Draft202012Validator, FormatChecker
 from PIL import Image
 
 from apps.api.main import create_app
-from apps.edge.analyze import analyze_pending, event_id_for
+from datetime import timedelta
+
+from apps.api.models import Position
+from apps.edge.analyze import analyze_pending, event_id_for, marker_locator
+from apps.edge.markers import MarkerTable
 from packages.inference.yolo import normalized_xywh
 
 SCHEMAS = Path(__file__).resolve().parents[1] / "packages" / "contracts" / "schemas"
@@ -37,10 +41,10 @@ def live_inspection(client):
     return client.post("/inspections", json={"name": "AI link", "source_mode": "live"}).json()["id"]
 
 
-def upload(client, inspection_id, frame_id=0):
+def upload(client, inspection_id, frame_id=0, captured_at="2026-10-26T09:00:00+09:00", image=None):
     params = {"photo_id": str(uuid4()), "device_id": "jetson-dev",
-              "captured_at": "2026-10-26T09:00:00+09:00", "frame_id": frame_id}
-    response = client.post(f"/inspections/{inspection_id}/photos", params=params, content=jpeg(),
+              "captured_at": captured_at, "frame_id": frame_id}
+    response = client.post(f"/inspections/{inspection_id}/photos", params=params, content=image or jpeg(),
                            headers={"Content-Type": "image/jpeg"})
     assert response.status_code == 201
     return response.json()
@@ -157,3 +161,80 @@ def test_pixel_boxes_become_contract_boxes(box, expected):
     x, y, w, h = normalized_xywh(*box, 32, 24)
     assert [x, y, w, h] == pytest.approx(expected, abs=1e-6)
     assert x + w <= 1 and y + h <= 1 and w >= 0 and h >= 0
+
+
+class FrameLocator:
+    def __init__(self, client, fixes):
+        self.fixes = fixes
+
+    def __call__(self, data):
+        frame = Image.open(BytesIO(data)).getpixel((0, 0))[0] // 10
+        return self.fixes.get(frame)
+
+
+def framed(frame):
+    return jpeg((frame * 10 + 5, 0, 0))
+
+
+def located_events(client, inspection_id):
+    events = client.get("/events", params={"inspection_id": inspection_id}).json()
+    return {e["frame_id"]: (e["observed_position_m"], e.get("position", {}).get("source")) for e in events}
+
+
+def test_marker_fixes_locate_photos_and_interpolate_between_them(client):
+    inspection_id = live_inspection(client)
+    for frame in range(4):
+        upload(client, inspection_id, frame, f"2026-10-26T09:00:0{frame}+09:00", framed(frame))
+    fixes = {0: Position(s_m=1.0, source="marker", est_error_m=0.1),
+             3: Position(s_m=2.5, source="marker", est_error_m=0.1)}
+    summary = analyze_pending(client, FakePredictor(), "yolo:test.pt", locator=FrameLocator(client, fixes))
+    assert (summary.analyzed, summary.failed) == (4, 0)
+    assert located_events(client, inspection_id) == {
+        0: (1.0, "marker"), 1: (1.5, "interpolated"), 2: (2.0, "interpolated"), 3: (2.5, "marker")}
+    for event in client.get("/events", params={"inspection_id": inspection_id}).json():
+        schema("stored-event.schema.json").validate(event)
+
+
+def test_watch_hold_waits_for_next_marker_then_interpolates_from_anchor(client):
+    from datetime import datetime, timezone
+    inspection_id = live_inspection(client)
+    now = datetime.now(timezone.utc)
+    stamp = lambda s: (now + timedelta(seconds=s)).isoformat()
+    upload(client, inspection_id, 0, stamp(-3), framed(0))
+    upload(client, inspection_id, 1, stamp(-2), framed(1))
+    locator = FrameLocator(client, {0: Position(s_m=1.0, source="marker", est_error_m=0.1),
+                                    2: Position(s_m=2.0, source="marker", est_error_m=0.1)})
+    anchors = {}
+    first = analyze_pending(client, FakePredictor(), "yolo:test.pt", locator=locator, anchors=anchors,
+                            hold=timedelta(seconds=30))
+    assert (first.analyzed, first.deferred) == (1, 1)
+    upload(client, inspection_id, 2, stamp(-1), framed(2))
+    second = analyze_pending(client, FakePredictor(), "yolo:test.pt", locator=locator, anchors=anchors,
+                             hold=timedelta(seconds=30))
+    assert (second.analyzed, second.deferred) == (2, 0)
+    assert located_events(client, inspection_id) == {
+        0: (1.0, "marker"), 1: (1.5, "interpolated"), 2: (2.0, "marker")}
+
+
+def test_unlocated_photo_is_stored_without_position_once_hold_expires(client):
+    inspection_id = live_inspection(client)
+    upload(client, inspection_id, 1, "2026-10-26T09:00:01+09:00", framed(1))
+    summary = analyze_pending(client, FakePredictor(), "yolo:test.pt", locator=FrameLocator(client, {}),
+                              anchors={}, hold=timedelta(seconds=10))
+    assert (summary.analyzed, summary.deferred) == (1, 0)
+    assert located_events(client, inspection_id) == {1: (None, None)}
+
+
+def test_printed_aruco_marker_gives_marker_position(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    table = MarkerTable(100.0, {3: 1.5})
+    table.dump(tmp_path / "table.json")
+    marker = cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), 3, 200)
+    canvas = Image.new("L", (1280, 720), 255)
+    canvas.paste(Image.fromarray(marker), (540, 260))
+    output = BytesIO()
+    canvas.convert("RGB").save(output, format="JPEG", quality=95)
+    position = marker_locator(tmp_path / "table.json", 69.0)(output.getvalue())
+    assert position is not None and position.source == "marker"
+    assert 0 < position.s_m < 1.5
+    assert marker_locator(tmp_path / "table.json", 69.0)(jpeg()) is None
