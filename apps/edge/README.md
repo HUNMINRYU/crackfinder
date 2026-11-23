@@ -192,6 +192,59 @@ $R flush    # 연결이 돌아온 뒤 남은 사진 재전송
 - 토큰 없이 노트북이 아닌 주소를 주면 시작 전에 종료 코드 2로 멈춥니다.
 - 기존 `--camera ssh-usb`(기본값, Mac이 SSH로 웹캠을 찍는 방식)는 그대로이며 `--ssh-target`이 필요합니다.
 
+## 시연 전체 실행 순서 (노트북 + Jetson)
+
+2026-11-23 실측한 순서입니다. 노트북에서 API와 웹을 띄우고, Jetson에서 촬영과 AI 분석을 각각 터미널 하나씩 띄웁니다. 노트북과 Jetson은 같은 핫스팟이나 Tailscale에 연결합니다.
+
+**노트북 터미널 1 — API**
+
+```bash
+export CRACKFINDER_API_TOKEN=<시연용 토큰>
+uv run uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+```
+
+**노트북 터미널 2 — 웹** (`http://127.0.0.1:5173` 접속)
+
+```bash
+cd apps/web && npm run dev
+```
+
+**Jetson 터미널 1 — 촬영** (검사 만들기 → 1초 간격 촬영)
+
+```bash
+export CRACKFINDER_API_TOKEN=<같은 토큰>
+R="uv run --with pyrealsense2 python -m apps.edge.recovery --base-url http://<노트북IP>:8000"
+$R prepare --name "모형 관 시연"                       # 출력된 inspection_id 기록
+$R capture --camera realsense --exposure <값> --inspection-id <ID> \
+  --device-id jetson-d435i --camera-name D435i --count 600 --interval 1
+```
+
+**Jetson 터미널 2 — AI 분석** (GPU, 새 사진이 오면 계속 분석)
+
+```bash
+export CRACKFINDER_API_TOKEN=<같은 토큰>
+.venv/bin/python -m apps.edge.analyze --model best.pt --model-version crackfinder-best \
+  --base-url http://<노트북IP>:8000 --inspection-id <ID> \
+  --markers runtime/markers/table.json --watch 2
+```
+
+- 웹에서 검사를 열면 로봇 위치와 결함이 3D 관 위에 표시되고, "상세 검토"에서 원본 사진 위 결함 박스와 이름을 볼 수 있습니다.
+- 끝낼 때는 두 Jetson 터미널에서 `Ctrl+C`를 누릅니다. 와이파이가 끊겼다면 연결을 되살린 뒤 `$R flush`로 남은 사진을 보냅니다.
+- Jetson의 YOLO는 GPU(`cuda:0`)에서 사진 1장에 약 0.083초 걸립니다(CPU는 약 5초). 실행할 때 나오는 "No published PyTorch CUDA builds … support this GPU" 경고는 무시해도 됩니다.
+
+### 구간 표식으로 위치 붙이기 (`--markers`)
+
+- `apps.edge.markers sheet`로 만든 `table.json`을 주면, 사진에서 ArUco 표식을 찾아 이벤트에 위치(`position`, `source=marker`)를 붙입니다. 실제로 붙인 거리를 줄자로 재서 `table.json` 값을 고친 뒤 씁니다.
+- 표식이 안 보이는 사진은 앞뒤 표식 사진의 촬영 시각으로 위치를 나눠 붙입니다(`source=interpolated`). 앞뒤 표식이 없으면 위치는 비워 둡니다(추정하지 않음).
+- `--watch`일 때 표식 없는 사진은 다음 표식을 최대 `--hold`초(기본 10초) 기다렸다가 저장합니다. 그래서 웹에 결과가 몇 초 늦게 뜰 수 있습니다.
+- `--hfov`는 컬러 카메라 가로 화각입니다(D435i 기본 69°). 카메라 보정 전이라 위치 오차를 거리의 25% + 5cm로 함께 저장합니다.
+
+### 노출 고정 (`--exposure`)
+
+- 모형 관 안에서는 조명이 일정하므로 자동 노출을 끄고 값을 고정합니다. 그래야 사진끼리 밝기가 같아져 AI 결과를 비교할 수 있습니다.
+- 값의 단위는 카메라 단위이며, 2026-11-23 실측 기준 범위는 1~10000, 자동 노출 시작값은 166입니다. 범위를 벗어나면 촬영 전에 멈춥니다.
+- LED를 켠 관 안에서 사진을 몇 장 찍어 보고 너무 어둡거나 밝지 않은 값을 골라 `table.json`과 함께 기록해 둡니다.
+
 ## 저장된 사진 AI 분석 (YOLO)
 
 분석하지 않은 사진(`inference_status: not_run`)을 가져와 YOLO로 판정하고, 결과를 `photo_id`가 연결된 탐지 이벤트로 저장합니다.
@@ -222,4 +275,4 @@ uv run --group inference python -m apps.edge.markers detect runtime/markers/tabl
 - 인쇄할 때 **배율 100%(실제 크기)**로 뽑고, 아래 100 mm 선을 자로 재서 확인합니다. 크기가 다르면 거리 계산이 틀어집니다.
 - 로봇 위치 = 가장 크게 보인 표식의 위치 − 카메라에서 표식까지 거리. 거리는 표식 크기와 카메라 가로 화각(`--hfov`, D435i 컬러 69°)으로 계산합니다. 카메라 보정 전이라 예상 오차는 거리의 25% + 5 cm로 적습니다.
 - 표식 사이 사진은 `interpolate()`가 앞뒤 표식 시각으로 선형 보간합니다(`source=interpolated`). 처음 표식 전·마지막 표식 뒤는 위치 미상(null)입니다.
-- 아직 촬영·업로드 흐름에 연결하지 않았습니다. 카메라 장착 후 화각 보정과 함께 붙일 예정입니다.
+- 2026-11-23부터 `apps.edge.analyze --markers`로 AI 분석 결과에 위치를 붙입니다(위 '시연 전체 실행 순서' 참고). 화각 보정은 카메라를 로봇에 장착한 뒤 합니다.
