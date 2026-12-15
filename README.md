@@ -36,7 +36,7 @@ mock 이벤트를 실제 API에 저장하고 브라우저에서 조회한 화면
 
 ## 빠른 시작
 
-Git, Node.js 22 LTS(npm 포함), uv를 준비하세요. Python은 3.12를 기준으로 검증했습니다. 비공개 저장소 접근권한도 필요합니다.
+Git, Node.js 22 LTS(npm 포함), uv를 준비하세요. Python은 3.12를 기준으로 검증했습니다.
 
 ```powershell
 git clone https://github.com/HUNMINRYU/crackfinder.git
